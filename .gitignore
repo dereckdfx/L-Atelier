@@ -1,0 +1,15 @@
+# Secretos y variables de entorno (nunca subir claves)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# Dependencias y registros
+node_modules/
+*.log
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
