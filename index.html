@@ -826,14 +826,7 @@ body.account-mode #headerSpacer{display:none}
     </div>
   </section>
 
-  <section class="sec" id="categorias" aria-label="Categorías de L’Atelier">
-    <div class="wrap">
-      <div class="sec-head"><h2>Secciones</h2><p>Belleza y cada categoría en su propia página, con lo reciente y su archivo histórico.</p></div>
-      <div class="cat-strip" id="catStrip"></div>
-    </div>
-  </section>
-
-</main>
+  </main>
 
 <!-- Página individual de cada artículo: ruta #/article/<slug> -->
 <section class="article-page" id="articleView" hidden aria-labelledby="readerTitle">
@@ -1766,19 +1759,6 @@ var emptyEl=document.getElementById("cardsEmpty");
   var recent=ARTICLES.filter(function(a){ return !a.archive; }).slice(0,8);
   emptyEl.hidden=recent.length>0;
   recent.forEach(function(a){ cardsEl.appendChild(makeCard(a)); });
-})();
-
-/* Tira de secciones en portada */
-(function renderCatStrip(){
-  var strip=document.getElementById("catStrip");
-  CATEGORIES.forEach(function(c,i){
-    var n=ARTICLES.filter(function(a){ return a.sec===c.name; }).length;
-    var t=document.createElement("a");
-    t.className="cat-tile reveal"; t.href="#/categoria/"+c.slug;
-    t.innerHTML='<span class="num">0'+(i+1)+'</span><h3>'+c.name+'</h3><p>'+c.dek+'</p>'+
-      '<span class="count">'+n+' artículos · Entrar &rarr;</span>';
-    strip.appendChild(t);
-  });
 })();
 
 /* Menú negro de secciones */
