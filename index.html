@@ -586,10 +586,32 @@ footer p.footer-copy{color:#9a9a9a;font-size:.86rem;font-weight:300;margin:36px 
 .logo-apos svg{display:block;width:100%;height:100%;overflow:visible}
 
 /* ===== Portada como la referencia: banner, edición, artículos.
-   Sin animaciones en todo el sitio: nada se mueve ni hace fade;
-   el logo cambia de tamaño al instante al bajar/subir. ===== */
+   Sin animaciones en todo el sitio, con una única excepción:
+   el header se cierra al bajar y se abre al subir con una
+   transición suave, como en Vogue. Nada más se mueve. ===== */
 html{scroll-behavior:auto!important}
 *,*::before,*::after{transition:none!important;animation:none!important}
+/* Única animación del sitio: el cierre/apertura del header.
+   El masthead recoge su aire, el logo L'ATELIER se achica, el
+   subtítulo «México y Latinoamérica» se pliega y la navegación
+   de secciones se cierra; al volver arriba, todo se abre igual
+   de suave. La clase header-anim-ready la pone el script tras
+   el primer pintado, para que no se anime al cargar la página. */
+.topbar.header-anim-ready .masthead{transition:padding-top .48s cubic-bezier(.22,1,.36,1),padding-bottom .48s cubic-bezier(.22,1,.36,1),border-bottom-color .48s cubic-bezier(.22,1,.36,1)!important}
+.topbar.header-anim-ready .masthead .logo{transition:font-size .48s cubic-bezier(.22,1,.36,1)!important}
+.topbar.header-anim-ready .brand-sub{transition:max-height .48s cubic-bezier(.22,1,.36,1),opacity .36s ease,margin-top .48s cubic-bezier(.22,1,.36,1)!important}
+.topbar .section-nav{max-height:64px;overflow:hidden;opacity:1;visibility:visible}
+.topbar.header-anim-ready .section-nav{transition:max-height .48s cubic-bezier(.22,1,.36,1),opacity .32s ease,padding-top .48s cubic-bezier(.22,1,.36,1),padding-bottom .48s cubic-bezier(.22,1,.36,1),visibility 0s!important}
+.topbar.is-compact .masthead{border-bottom:1px solid transparent}
+.topbar.is-compact .section-nav{display:flex;max-height:0;opacity:0;padding-top:0;padding-bottom:0;visibility:hidden}
+.topbar.header-anim-ready.is-compact .section-nav{transition:max-height .48s cubic-bezier(.22,1,.36,1),opacity .32s ease,padding-top .48s cubic-bezier(.22,1,.36,1),padding-bottom .48s cubic-bezier(.22,1,.36,1),visibility 0s linear .48s!important}
+@media (max-width:899px){
+  .topbar .section-nav,.topbar.is-compact .section-nav{display:none}
+  .topbar.is-compact .masthead{border-bottom:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .topbar.header-anim-ready .masthead,.topbar.header-anim-ready .masthead .logo,.topbar.header-anim-ready .brand-sub,.topbar.header-anim-ready .section-nav,.topbar.header-anim-ready.is-compact .section-nav{transition:none!important}
+}
 .reveal,.reveal.in{transform:none!important;opacity:1!important}
 .view-fade,.overlay .sheet{animation:none!important}
 .story:hover img,.card:hover img,.pinned-item:hover img{transform:none!important}
@@ -643,7 +665,7 @@ body.account-mode #headerSpacer{display:none}
     </a>
     <div class="mast-right">
       <span class="account-state" id="accountState" aria-live="polite"></span>
-      <a class="mast-subscribe-text" href="#/cuenta">Suscripción</a>
+      <a class="mast-subscribe-text" href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a>
       <a class="icon-btn" id="accountHeaderLink" href="#/cuenta" aria-label="Inicia sesión o crea una cuenta">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
       </a>
@@ -680,7 +702,7 @@ body.account-mode #headerSpacer{display:none}
         <img class="cover" src="about:blank" data-latelier-img="51" alt="Portada del número 01 de L’Atelier: mujer con vestido rojo largo en una escalera, en color">
         <div>
           <h2>La edición Nº 01 es la portada de #LAtelierDiciembre: ¡Suscríbete y recíbela antes que todos!</h2>
-          <a class="btn white" href="#/cuenta">Suscríbete ahora</a>
+          <a class="btn white" href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscríbete ahora</a>
           <p class="small">Nº 01 · Diciembre de 2026. Lo más reciente en moda de lujo, belleza, cultura, estilo de vida, celebridades, pasarela y compras.</p>
         </div>
       </div>
@@ -1025,7 +1047,7 @@ create policy "saved_stories_delete_own" on public.saved_stories
           <li><span>The Gala of Kindness</span></li>
           <li><span>Forge Records Podcast</span></li>
           <li><a href="#/archivo">Archivo</a></li>
-          <li><a href="#/cuenta">Suscripción</a></li>
+          <li><a href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a></li>
           <li><a href="#/cuenta">Mi cuenta</a></li>
       </ul>
     </div>
@@ -1038,7 +1060,7 @@ create policy "saved_stories_delete_own" on public.saved_stories
         <span>Quiénes somos</span><span aria-hidden="true">|</span>
         <span>Media kit</span><span aria-hidden="true">|</span>
         <span>Newsletter</span><span aria-hidden="true">|</span>
-        <a href="#/cuenta">Suscripción</a><span aria-hidden="true">|</span>
+        <a href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a><span aria-hidden="true">|</span>
         <a href="#/archivo">Site map</a>
       </p>
       <span class="locale-box">México <span aria-hidden="true">⌄</span></span>
@@ -1067,7 +1089,7 @@ create policy "saved_stories_delete_own" on public.saved_stories
       <a href="#/archivo">Archivo · Todos los años <span>09</span></a>
       <a href="#/guardados">Historias guardadas <span>★</span></a>
       <a href="#/cuenta" id="menuAccountLink">Inicia sesión <span>★</span></a>
-      <a href="#/cuenta">Suscripción <span>10</span></a>
+      <a href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción <span>10</span></a>
     </nav>
     <div class="menu-actions">
       <button class="btn white" id="searchBtn">Buscar en L’Atelier</button>
@@ -2269,40 +2291,26 @@ document.getElementById("searchBtn").addEventListener("click",function(){
 document.getElementById("headerSearchBtn").addEventListener("click",function(){
   searchOverlay.classList.add("open"); renderSearch(""); searchInput.focus();
 });
-/* Logo L'ATELIER como en la referencia: al bajar se hace chiquito
-   y el header se compacta fijo arriba; al volver arriba recupera
-   su tamaño. Cambio inmediato, sin animación. El spacer conserva
-   la posición del contenido para que nada salte. */
+/* Logo L'ATELIER como en Vogue: al bajar, el header se cierra
+   con una animación suave (logo chiquito, sin subtítulo ni
+   navegación) y queda fijo arriba; al volver arriba se abre
+   igual de suave y recupera su tamaño. Es la única animación
+   del sitio; la define el CSS de .header-anim-ready. */
 (function(){
   var topbarEl=document.querySelector(".topbar");
-  var spacer=document.getElementById("headerSpacer");
   if(!topbarEl) return;
-  function setCompact(on){
-    if(on===topbarEl.classList.contains("is-compact")) return;
-    if(on){
-      var full=topbarEl.offsetHeight;
-      topbarEl.classList.add("is-compact");
-      if(spacer) spacer.style.height=Math.max(0,full-topbarEl.offsetHeight)+"px";
-    }else{
-      if(spacer) spacer.style.height="0px";
-      topbarEl.classList.remove("is-compact");
-    }
-  }
   function onScroll(){
     var y=window.scrollY||0;
-    if(y>150) setCompact(true);
-    else if(y<50) setCompact(false);
+    if(y>150) topbarEl.classList.add("is-compact");
+    else if(y<50) topbarEl.classList.remove("is-compact");
   }
   window.addEventListener("scroll",onScroll,{passive:true});
-  window.addEventListener("resize",function(){
-    if(topbarEl.classList.contains("is-compact")){
-      topbarEl.classList.remove("is-compact");
-      var full=topbarEl.offsetHeight;
-      topbarEl.classList.add("is-compact");
-      if(spacer) spacer.style.height=Math.max(0,full-topbarEl.offsetHeight)+"px";
-    }
-  });
   onScroll();
+  /* La transición se activa tras el primer pintado: si la página
+     carga ya desplazada, el header nace compacto sin animarse. */
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){ topbarEl.classList.add("header-anim-ready"); });
+  });
 })();
 document.getElementById("searchClose").addEventListener("click",function(){ closeOverlay(searchOverlay); });
 searchOverlay.addEventListener("click",function(e){ if(e.target===searchOverlay) closeOverlay(searchOverlay); });
