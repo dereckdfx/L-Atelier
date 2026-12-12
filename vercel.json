@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","cleanUrls":true,"trailingSlash":false}
+{"$schema":"https://openapi.vercel.sh/vercel.json","cleanUrls":true,"trailingSlash":false,"rewrites":[{"source":"/article/:slug","destination":"/article/:slug.html"},{"source":"/articulo/:slug","destination":"/article/:slug.html"},{"source":"/categoria/:slug","destination":"/categoria/:slug.html"}]}
