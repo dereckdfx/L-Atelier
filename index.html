@@ -759,8 +759,6 @@ footer p.footer-copy{color:#9a9a9a;font-size:.86rem;font-weight:300;margin:36px 
     <div class="wrap">
       <div class="sec-head"><h2>Secciones</h2><p>Belleza y cada categoría en su propia página, con lo reciente y su archivo histórico.</p></div>
       <div class="cat-strip" id="catStrip"></div>
-      <div class="sec-head" style="margin-top:52px"><h2>Archivo por décadas</h2><p>De 1921 a hoy: busca por título, categoría o año.</p></div>
-      <div class="decade-row" id="decadeRow"></div>
     </div>
   </section>
 
@@ -1699,7 +1697,7 @@ var emptyEl=document.getElementById("cardsEmpty");
   recent.forEach(function(a){ cardsEl.appendChild(makeCard(a)); });
 })();
 
-/* Tira de secciones + décadas en portada */
+/* Tira de secciones en portada */
 (function renderCatStrip(){
   var strip=document.getElementById("catStrip");
   CATEGORIES.forEach(function(c,i){
@@ -1709,15 +1707,6 @@ var emptyEl=document.getElementById("cardsEmpty");
     t.innerHTML='<span class="num">0'+(i+1)+'</span><h3>'+c.name+'</h3><p>'+c.dek+'</p>'+
       '<span class="count">'+n+' artículos · Entrar &rarr;</span>';
     strip.appendChild(t);
-  });
-  var row=document.getElementById("decadeRow");
-  var decades={};
-  ARTICLES.forEach(function(a){ decades[decadeOf(a.year)]=true; });
-  Object.keys(decades).sort().forEach(function(d){
-    var b=document.createElement("a");
-    b.className="chip"; b.href="#/archivo/"+d; b.textContent="Años "+d;
-    b.style.display="inline-flex"; b.style.alignItems="center"; b.style.textDecoration="none";
-    row.appendChild(b);
   });
 })();
 
