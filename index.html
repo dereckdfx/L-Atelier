@@ -1275,7 +1275,14 @@ body.account-mode{padding-bottom:0}
           <button class="btn ghost" id="mfaEnrollBtn" type="button">Activar verificación en dos pasos</button>
           <button class="btn ghost" id="mfaDisableBtn" type="button" hidden>Desactivar</button>
         </div>
-        <p style="margin-top:16px">También puedes entrar con Google usando la clave de acceso (passkey) de tu dispositivo, sin contraseña.</p>
+      </div>
+      <div class="mfa-block" id="passkeyBlock" hidden>
+        <h2>Llave de acceso</h2>
+        <p id="passkeyStatus" aria-live="polite">Entra con tu huella, tu rostro o el PIN de este dispositivo, sin contraseña. La llave vive en tu dispositivo, no se puede copiar ni robar, y solo el servidor puede validarla.</p>
+        <div class="mfa-actions">
+          <button class="btn ghost" id="passkeyRegisterBtn" type="button">Crear llave de acceso en este dispositivo</button>
+          <button class="btn ghost" id="passkeyRemoveBtn" type="button" hidden>Quitar mis llaves de acceso</button>
+        </div>
       </div>
     </div>
 
@@ -1330,6 +1337,11 @@ body.account-mode{padding-bottom:0}
       <button class="oauth-btn" type="button" data-oauth="google" aria-label="Continuar con Google">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
         Google</button>
+    </div>
+    <div class="oauth-grid" id="passkeyLoginWrap" hidden style="margin-top:10px">
+      <button class="oauth-btn" type="button" id="passkeyLoginBtn" aria-label="Entrar con llave de acceso">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M16.5 6.5 19.5 9.5"/><path d="M13.8 9.2l2.4 2.4"/></svg>
+        Entrar con llave de acceso</button>
     </div>
 
     <div class="account-cookies">
@@ -3337,8 +3349,20 @@ function fallbackPersistSession(session){
     window.localStorage.setItem(AUTH_STORAGE_KEY,JSON.stringify(session));
   }catch(e){}
 }
-function sessionApi(method,body){
-  if(!window.fetch) return Promise.resolve({ok:false,status:0,data:null});
+/* ===== Servidor propio (/api/...) =====
+   En el sitio publicado, las funciones de servidor hacen el trabajo
+   sensible: /api/auth (enlace mágico, contraseña, registro y cierre
+   de sesión), /api/stories (historias guardadas), /api/passkey
+   (llaves de acceso) y /api/session (cookie protegida). El navegador
+   solo envía la petición por el mismo origen y muestra el resultado;
+   ningún secreto vive en esta página. Si una ruta no existe (por
+   ejemplo en el entorno del Space, donde responde HTML o 404), se
+   usa el flujo directo anterior y nada se rompe. Un fallo de red no
+   cuenta como «no existe»: no se reintenta por otra vía para no
+   duplicar envíos. */
+function serverApi(path,method,body,timeoutMs){
+  if(!window.fetch)
+    return Promise.resolve({ok:false,status:0,data:null,network:true});
   var opts={method:method,credentials:"same-origin",cache:"no-store",
     headers:{"Accept":"application/json"}};
   if(body){
@@ -3349,20 +3373,88 @@ function sessionApi(method,body){
   if(window.AbortController){
     var controller=new AbortController();
     opts.signal=controller.signal;
-    timer=setTimeout(function(){ try{ controller.abort(); }catch(e){} },8000);
+    timer=setTimeout(function(){ try{ controller.abort(); }catch(e){} },
+      timeoutMs||12000);
   }
-  return fetch("/api/session",opts).then(function(res){
+  return fetch(path,opts).then(function(res){
     if(timer) clearTimeout(timer);
     var ct=(res.headers&&res.headers.get)?
       (res.headers.get("content-type")||""):"";
     if(ct.indexOf("application/json")===-1)
       return {ok:false,status:res.status,data:null,notJson:true};
     return res.json().then(function(data){
-      return {ok:res.ok,status:res.status,data:data};
+      var ok=res.ok&&!(data&&data.ok===false);
+      return {ok:ok,status:res.status,data:data};
     },function(){ return {ok:false,status:res.status,data:null}; });
   }).catch(function(){
     if(timer) clearTimeout(timer);
-    return {ok:false,status:0,data:null};
+    return {ok:false,status:0,data:null,network:true};
+  });
+}
+function apiUnavailable(res){
+  return !res||!!res.notJson||res.status===404||res.status===405||
+    res.status===501;
+}
+function sessionApi(method,body){
+  return serverApi("/api/session",method,body,8000);
+}
+/* Convierte una respuesta de error del servidor en el formato que ya
+   entiende el clasificador de mensajes claros. El texto que se
+   muestra es el mensaje pensado para la persona que manda el
+   servidor; nunca se muestra un error técnico. */
+function serverAuthError(res){
+  var data=(res&&res.data)||{};
+  var code=String(data.error||"");
+  var msg=String(data.message||"").trim();
+  var err={code:code,message:code,status:(res&&res.status)||0,
+    retryAfterSec:Number(data.retryAfterSec)||0};
+  if(res&&res.network) err.latKind="network";
+  if(msg&&msg.length<=300&&!/[<>{}]|https?:|supabase|token|jwt/i.test(msg)){
+    err.latServerMessage=msg;
+    err.latCount=/invalid|captcha|credential|password/i.test(code);
+  }
+  return err;
+}
+/* Acceso vía servidor. Devuelve null si /api/auth no existe aquí,
+   para que quien llama use el flujo directo anterior. */
+function serverAuth(action,email,password){
+  var body={action:action};
+  if(email) body.email=email;
+  if(password) body.password=password;
+  if(serverCaptchaConfig()&&serverCaptcha.token)
+    body.captchaToken=serverCaptcha.token;
+  return serverApi("/api/auth","POST",body,20000).then(function(res){
+    if(apiUnavailable(res)) return null;
+    return res;
+  });
+}
+/* Tras un acceso aceptado por el servidor, la sesión queda solo en
+   su cookie HttpOnly: el cliente nunca recibe, acepta ni guarda
+   tokens de esa respuesta. Solo lee el usuario (id y correo) que
+   el servidor devuelve, o lo pide a /api/session con la cookie. */
+function serverUserFrom(data){
+  data=data||{};
+  var u=(data.user&&typeof data.user==="object")?data.user:data;
+  var id=(typeof u.id==="string"&&u.id)?u.id:null;
+  var email=(typeof u.email==="string"&&u.email)?u.email:null;
+  return (id||email)?{id:id,email:email}:null;
+}
+function establishFromServer(data){
+  function adoptUser(u){
+    serverSession.disabled=false;
+    serverSession.available=true;
+    serverSession.userOnly=true;
+    supabaseUser=u;
+    purgeLocalAuthTokens();
+    touchSessionActivity(true);
+    updateAccountHeader(); renderAccountSession();
+    syncSavedStories();
+    return true;
+  }
+  var user=serverUserFrom(data);
+  if(user) return Promise.resolve(adoptUser(user));
+  return fetchServerSession().then(function(srv){
+    return srv.user?adoptUser(srv.user):false;
   });
 }
 function postSessionToServer(session){
@@ -3408,20 +3500,14 @@ function deleteServerSession(){
   });
 }
 function fetchServerSession(){
+  /* Solo el usuario: la sesión vive en la cookie HttpOnly del
+     servidor y ningún token llega al cliente por esta ruta. */
   return sessionApi("GET").then(function(res){
-    var d=(res&&res.data)||{};
-    var sess=d.session||d;
-    var access=sess.access_token||d.access_token||null;
-    var refresh=sess.refresh_token||d.refresh_token||null;
-    var user=d.user||sess.user||
-      ((d.email||d.id)?{id:d.id||null,email:d.email||null}:null);
     if(res.notJson||res.status===404||res.status===405||res.status===501)
       serverSession.available=false;
     else if(res.data) serverSession.available=true;
-    if(res.ok&&access&&refresh)
-      return {access_token:access,refresh_token:refresh,user:user};
-    if(res.ok&&user&&(user.email||user.id)) return {user:user};
-    return {};
+    var user=res.ok?serverUserFrom(res.data):null;
+    return user?{user:user}:{};
   });
 }
 function legacyLocalSession(){
@@ -3505,11 +3591,6 @@ function initSupabase(){
       /* Al cargar: primero la cookie del servidor; si no hay servidor
          de sesión o no hay cuenta, lo guardado en este navegador. */
       establish=fetchServerSession().then(function(srv){
-        if(srv.access_token&&srv.refresh_token){
-          serverSession.lastPostedRefresh=srv.refresh_token;
-          return supabaseClient.auth.setSession({
-            access_token:srv.access_token,refresh_token:srv.refresh_token});
-        }
         if(srv.user){
           serverSession.userOnly=true;
           supabaseUser=srv.user;
@@ -3589,11 +3670,13 @@ function renderAccountSession(){
   var challenge=document.getElementById("mfaChallengeBlock");
   var divider=document.querySelector(".account-divider");
   var oauthGrid=document.querySelector(".oauth-grid");
+  var passkeyWrap=document.getElementById("passkeyLoginWrap");
   if(supabaseUser&&mfaChallenge.pending){
     box.hidden=true; form.hidden=true;
     if(challenge) challenge.hidden=false;
     if(divider) divider.hidden=true;
     if(oauthGrid) oauthGrid.hidden=true;
+    if(passkeyWrap) passkeyWrap.hidden=true;
     if(mfaChallenge.focusPending){
       mfaChallenge.focusPending=false;
       var input=document.getElementById("mfaChallengeInput");
@@ -3604,17 +3687,23 @@ function renderAccountSession(){
     box.hidden=false; form.hidden=true;
     if(divider) divider.hidden=true;
     if(oauthGrid) oauthGrid.hidden=true;
+    if(passkeyWrap) passkeyWrap.hidden=true;
     document.getElementById("accountEmail").textContent=supabaseUser.email||"Tu cuenta";
     document.getElementById("accountSubmit").disabled=true;
     refreshMfaState(false);
+    refreshPasskeyState();
   }else{
     resetMfaUI();
+    resetPasskeyUI();
     if(challenge) challenge.hidden=true;
     box.hidden=true; form.hidden=false;
     if(divider) divider.hidden=false;
     if(oauthGrid) oauthGrid.hidden=false;
+    if(passkeyWrap) passkeyWrap.hidden=!passkeySupported();
     var locked=Date.now()<loginGuard.lockedUntil;
     document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=locked; });
+    var passkeyBtn=document.getElementById("passkeyLoginBtn");
+    if(passkeyBtn) passkeyBtn.disabled=locked;
     document.getElementById("accountSubmit").disabled=
       locked||(!accountPasswordMode&&magicCooldownRemaining()>0);
     updateSendCooldownUI();
@@ -3730,7 +3819,8 @@ function captchaOk(){
 }
 function setLoginControlsDisabled(disabled){
   ["accountSubmit","accountSignUp","accountPasswordToggle","accountCaptchaRefresh",
-   "accountEmailInput","accountPasswordInput","accountCaptchaInput"].forEach(function(id){
+   "accountEmailInput","accountPasswordInput","accountCaptchaInput",
+   "passkeyLoginBtn"].forEach(function(id){
     var el=document.getElementById(id); if(el) el.disabled=disabled;
   });
   document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=disabled; });
@@ -3764,7 +3854,7 @@ function registerLoginFailure(){
   if(loginGuard.fails>=loginGuard.MAX_FAILS&&Date.now()>=loginGuard.lockedUntil){
     var step=loginGuard.LOCK_STEPS[Math.min(loginGuard.locks,loginGuard.LOCK_STEPS.length-1)];
     loginGuard.locks++;
-    loginGuard.lockedUntil=Date.now()+step;
+    loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,Date.now()+step);
     persistLoginGuard();
     updateLockUI();
     if(loginGuard.timer) clearInterval(loginGuard.timer);
@@ -3917,7 +4007,8 @@ function attemptsLeftText(){
 /* Cuenta el fallo y avisa: o el mensaje con los intentos que quedan,
    o el bloqueo con su tiempo de espera exacto. */
 function failWithMessage(msg){
-  if(registerLoginFailure()) accountFeedback(lockMessage());
+  if(registerLoginFailure()||Date.now()<loginGuard.lockedUntil)
+    accountFeedback(lockMessage());
   else accountFeedback(msg+attemptsLeftText());
 }
 function markInvalid(id){
@@ -3999,6 +4090,18 @@ function authErrorInfo(err,context){
       "Parece que se cortó tu conexión y no pudimos enviar el enlace. Revisa tu internet e inténtalo de nuevo; si el enlace te llegó igual, ábrelo desde tu correo.":
       "Parece que se cortó tu conexión. Revisa tu internet e inténtalo de nuevo."};
   }
+  if(err&&err.latServerMessage){
+    var retrySecs=Number(err.retryAfterSec)||0;
+    var serverMsg=err.latServerMessage;
+    if(retrySecs>0&&!/\d/.test(serverMsg))
+      serverMsg+=" Espera "+formatWait(retrySecs)+
+        " para volver a intentarlo.";
+    return {count:!!err.latCount&&!(retrySecs>0&&context==="password"),
+      cooldown:emailContext?
+        (retrySecs>0?Math.max(60,retrySecs):
+          (/rate|too_many|limit/.test(code)?60:0)):0,
+      msg:serverMsg};
+  }
   if(/captcha/.test(both)){
     return {count:true,cooldown:0,msg:
       "La verificación de seguridad no pasó o venció. Complétala de nuevo y vuelve a intentarlo."};
@@ -4075,6 +4178,15 @@ function authErrorInfo(err,context){
     "No pudimos enviarte el enlace. Revisa que tu correo esté bien escrito, espera 1 minuto e inténtalo de nuevo; también puedes entrar con Google."};
 }
 function handleAuthError(err,context){
+  /* Si el servidor pide una pausa, se respeta tal cual. */
+  if(err&&Number(err.retryAfterSec)>0&&context==="password"){
+    loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,
+      Date.now()+Number(err.retryAfterSec)*1000);
+    persistLoginGuard();
+    updateLockUI();
+    if(loginGuard.timer) clearInterval(loginGuard.timer);
+    loginGuard.timer=setInterval(updateLockUI,250);
+  }
   var info=authErrorInfo(err,context);
   resetServerCaptcha();
   /* El código visual es de un solo uso: al reintentar hay uno nuevo. */
@@ -4244,43 +4356,118 @@ function renderAccount(){
   document.getElementById("accountTitle").focus({preventScroll:true});
 }
 /* Sincronización de «Historias guardadas» con la cuenta. */
+/* Historias guardadas vía servidor (/api/stories): él sabe quién
+   eres por su cookie protegida y nadie más puede ver ni tocar tus
+   historias. Solo si esa ruta no existe aquí (o la sesión es del
+   flujo directo) se sincroniza directo como antes. */
+function storiesFromServerData(data){
+  var list=[];
+  if(Array.isArray(data)) list=data;
+  else if(data&&Array.isArray(data.stories)) list=data.stories;
+  else if(data&&Array.isArray(data.data)) list=data.data;
+  else if(data&&Array.isArray(data.items)) list=data.items;
+  var remote={};
+  list.forEach(function(r){
+    if(!r) return;
+    var id=r.article_id||r.articleId||r.id;
+    if(id) remote[id]=r.saved_at||r.savedAt||r.created_at||null;
+  });
+  return remote;
+}
+function mergeSavedStories(remote){
+  var local=SavedStore.list(), merged=[], seen={};
+  local.forEach(function(x){
+    if(byId[x.id]&&!seen[x.id]){ seen[x.id]=1; merged.push(x); }
+  });
+  Object.keys(remote).forEach(function(id){
+    if(byId[id]&&!seen[id]){
+      seen[id]=1;
+      merged.push({id:id,
+        savedAt:Date.parse(remote[id])||Number(remote[id])||Date.now()});
+    }
+  });
+  merged.sort(function(a,b){ return (b.savedAt||0)-(a.savedAt||0); });
+  SavedStore.replaceAll(merged);
+  return merged;
+}
+function savedSyncDone(status,merged){
+  if(status) status.textContent=
+    "Tus historias guardadas están sincronizadas con tu cuenta ("+
+    merged.length+").";
+  updateSaveBtn(); updateAccountHeader();
+  if(!savedView.hidden) renderSaved();
+}
+function serverSaveStory(id,savedAt){
+  var iso=new Date(savedAt||Date.now()).toISOString();
+  return serverApi("/api/stories","POST",
+    {id:id,article_id:id,articleId:id,saved_at:iso,savedAt:iso});
+}
+function serverRemoveStory(id){
+  return serverApi("/api/stories?id="+encodeURIComponent(id),"DELETE",
+    {id:id,article_id:id,articleId:id});
+}
 function syncSavedStories(){
-  if(!supabaseClient||!supabaseUser||mfaChallenge.pending||
-     serverSession.userOnly) return;
+  if(!supabaseUser||mfaChallenge.pending) return;
   var status=document.getElementById("accountSyncStatus");
-  supabaseClient.from("saved_stories").select("article_id,saved_at")
-    .eq("user_id",supabaseUser.id)
-    .then(function(res){
-      if(res.error){ if(status) status.textContent=syncErrorMessage(res.error); return; }
-      var remote={};
-      (res.data||[]).forEach(function(r){ remote[r.article_id]=r.saved_at; });
-      var local=SavedStore.list(), merged=[], seen={};
-      local.forEach(function(x){ if(byId[x.id]&&!seen[x.id]){ seen[x.id]=1; merged.push(x); } });
-      Object.keys(remote).forEach(function(id){
-        if(byId[id]&&!seen[id]){ seen[id]=1; merged.push({id:id,savedAt:Date.parse(remote[id])||Date.now()}); }
+  function directSync(){
+    if(!supabaseClient||!supabaseUser||!supabaseUser.id||
+       serverSession.userOnly){
+      if(status&&serverSession.userOnly) status.textContent=
+        "Tu sesión está guardada de forma protegida en el servidor. "+
+        "Tus historias siguen en este navegador.";
+      return;
+    }
+    supabaseClient.from("saved_stories").select("article_id,saved_at")
+      .eq("user_id",supabaseUser.id)
+      .then(function(res){
+        if(res.error){
+          if(status) status.textContent=syncErrorMessage(res.error);
+          return;
+        }
+        var remote={};
+        (res.data||[]).forEach(function(r){
+          remote[r.article_id]=r.saved_at;
+        });
+        var merged=mergeSavedStories(remote);
+        var toUpload=merged.filter(function(x){ return !remote[x.id]; })
+          .map(function(x){ return {user_id:supabaseUser.id,
+            article_id:x.id,
+            saved_at:new Date(x.savedAt||Date.now()).toISOString()}; });
+        if(toUpload.length){
+          supabaseClient.from("saved_stories")
+            .upsert(toUpload,{onConflict:"user_id,article_id"})
+            .then(function(up){
+              if(up.error){
+                if(status) status.textContent=syncErrorMessage(up.error);
+              }else savedSyncDone(status,merged);
+            }).catch(function(err){
+              if(status) status.textContent=syncErrorMessage(err);
+            });
+        }else savedSyncDone(status,merged);
+      }).catch(function(err){
+        if(status) status.textContent=syncErrorMessage(err);
       });
-      merged.sort(function(a,b){ return (b.savedAt||0)-(a.savedAt||0); });
-      SavedStore.replaceAll(merged);
-      var toUpload=merged.filter(function(x){ return !remote[x.id]; })
-        .map(function(x){ return {user_id:supabaseUser.id,article_id:x.id,
-          saved_at:new Date(x.savedAt||Date.now()).toISOString()}; });
-      var done=function(){
-        if(status) status.textContent="Tus historias guardadas están sincronizadas con tu cuenta ("+merged.length+").";
-        updateSaveBtn(); updateAccountHeader();
-        if(!savedView.hidden) renderSaved();
-      };
-      if(toUpload.length){
-        supabaseClient.from("saved_stories")
-          .upsert(toUpload,{onConflict:"user_id,article_id"})
-          .then(function(up){
-            if(up.error){ if(status) status.textContent=syncErrorMessage(up.error); }
-            else done();
-          }).catch(function(err){ if(status) status.textContent=syncErrorMessage(err); });
-      }else done();
-    }).catch(function(err){ if(status) status.textContent=syncErrorMessage(err); });
+  }
+  serverApi("/api/stories","GET").then(function(res){
+    if(apiUnavailable(res)||!res.ok){ directSync(); return; }
+    var remote=storiesFromServerData(res.data);
+    var merged=mergeSavedStories(remote);
+    var toUpload=merged.filter(function(x){ return !remote[x.id]; });
+    if(!toUpload.length){ savedSyncDone(status,merged); return; }
+    Promise.all(toUpload.map(function(x){
+      return serverSaveStory(x.id,x.savedAt);
+    })).then(function(results){
+      var failed=results.some(function(r){ return !r.ok; });
+      if(failed&&status) status.textContent=syncErrorMessage(
+        {status:results.filter(function(r){ return !r.ok; })[0].status});
+      else savedSyncDone(status,merged);
+    }).catch(function(err){
+      if(status) status.textContent=syncErrorMessage(err);
+    });
+  }).catch(function(){ directSync(); });
 }
 window.__latelierSavedChanged=function(id,nowSaved){
-  if(!supabaseClient||!supabaseUser||serverSession.userOnly) return;
+  if(!supabaseUser) return;
   function notifyProblem(err){
     var msg=(nowSaved?
       "Se guardó en este navegador, pero no se pudo sincronizar con tu cuenta. ":
@@ -4291,14 +4478,33 @@ window.__latelierSavedChanged=function(id,nowSaved){
     if(!savedView.hidden&&savedStatus) savedStatus.textContent=msg;
     else if(readerFeedback) readerFeedback.textContent=msg;
   }
-  var request=nowSaved?
-    supabaseClient.from("saved_stories").upsert(
-      {user_id:supabaseUser.id,article_id:id,saved_at:new Date().toISOString()},
-      {onConflict:"user_id,article_id"}):
-    supabaseClient.from("saved_stories").delete()
-      .eq("user_id",supabaseUser.id).eq("article_id",id);
-  request.then(function(res){ if(res.error) notifyProblem(res.error); })
-    .catch(notifyProblem);
+  function directChange(){
+    if(!supabaseClient||!supabaseUser||!supabaseUser.id||
+       serverSession.userOnly){
+      notifyProblem({status:401});
+      return;
+    }
+    var request=nowSaved?
+      supabaseClient.from("saved_stories").upsert(
+        {user_id:supabaseUser.id,article_id:id,
+         saved_at:new Date().toISOString()},
+        {onConflict:"user_id,article_id"}):
+      supabaseClient.from("saved_stories").delete()
+        .eq("user_id",supabaseUser.id).eq("article_id",id);
+    request.then(function(res){ if(res.error) notifyProblem(res.error); })
+      .catch(notifyProblem);
+  }
+  var serverRequest=nowSaved?serverSaveStory(id,Date.now()):
+    serverRemoveStory(id);
+  serverRequest.then(function(res){
+    if(res.ok) return;
+    if(apiUnavailable(res)){ directChange(); return; }
+    /* El servidor respondió pero no aceptó: si la sesión es del
+       flujo directo, se intenta directo; si no, se avisa claro. */
+    if(supabaseClient&&supabaseUser&&supabaseUser.id&&
+       !serverSession.userOnly) directChange();
+    else notifyProblem({status:res.status});
+  }).catch(function(){ directChange(); });
 };
 document.getElementById("accountCaptchaRefresh").addEventListener("click",function(){
   if(loginIsLocked(true)) return;
@@ -4337,8 +4543,7 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   }
   clearInvalid("accountPasswordInput");
   if(!accountPasswordMode&&magicCooldownBlocks()) return;
-  var client=initSupabase();
-  if(!client){ accountFeedback(clientUnavailableMessage()); return; }
+  var client=initSupabase(); /* puede faltar: manda el servidor */
   if(!guardBeforeSend()) return; /* captcha + anti-bots antes de enviar */
   serverSession.disabled=false;
   var submit=document.getElementById("accountSubmit");
@@ -4360,19 +4565,44 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   };
   /* Si la red no responde, el botón nunca queda muerto sin aviso. */
   setTimeout(function(){ finish({latKind:"timeout"}); },20000);
-  if(accountPasswordMode){
-    client.auth.signInWithPassword({email:email,password:password,
-      options:withCaptchaToken({})}).then(function(res){
-      finish(res.error,"Sesión iniciada. Bienvenida a L’Atelier.");
-      if(!res.error) renderAccountSession();
-    }).catch(function(){ finish({latKind:"network"}); });
-  }else{
-    client.auth.signInWithOtp({email:email,
-      options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
-      .then(function(res){
-        finish(res.error,"Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam. Si no llega, podrás pedir otro en 1 minuto.");
+  function directFlow(){
+    if(!client){
+      finish({latServerMessage:clientUnavailableMessage(),latCount:false});
+      return;
+    }
+    if(accountPasswordMode){
+      client.auth.signInWithPassword({email:email,password:password,
+        options:withCaptchaToken({})}).then(function(res){
+        finish(res.error,"Sesión iniciada. Bienvenida a L’Atelier.");
+        if(!res.error) renderAccountSession();
       }).catch(function(){ finish({latKind:"network"}); });
+    }else{
+      client.auth.signInWithOtp({email:email,
+        options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
+        .then(function(res){
+          finish(res.error,"Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam. Si no llega, podrás pedir otro en 1 minuto.");
+        }).catch(function(){ finish({latKind:"network"}); });
+    }
   }
+  /* Primero el servidor (/api/auth): él valida, limita intentos y
+     guarda la sesión en su cookie protegida. Solo si esa ruta no
+     existe aquí se usa el flujo directo anterior. */
+  serverAuth(accountPasswordMode?"password":"magic",email,
+    accountPasswordMode?password:null).then(function(res){
+    if(res===null){ directFlow(); return; }
+    if(!res.ok){ finish(serverAuthError(res)); return; }
+    var data=res.data||{};
+    var okMsg=String(data.message||"").trim()||
+      (accountPasswordMode?"Sesión iniciada. Bienvenida a L’Atelier.":
+        "Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam. Si no llega, podrás pedir otro en 1 minuto.");
+    if(accountPasswordMode){
+      establishFromServer(data).then(function(established){
+        finish(null,established?okMsg:
+          "Tu acceso fue aceptado, pero no pudimos cargar tu cuenta aquí. Recarga la página; si sigue igual, entra con un enlace a tu correo.");
+        renderAccountSession();
+      });
+    }else finish(null,okMsg);
+  }).catch(function(){ finish({latKind:"network"}); });
 });
 document.getElementById("accountSignUp").addEventListener("click",function(){
   if(loginIsLocked(true)) return;
@@ -4393,15 +4623,14 @@ document.getElementById("accountSignUp").addEventListener("click",function(){
   }
   clearInvalid("accountPasswordInput");
   if(magicCooldownBlocks()) return;
-  var client=initSupabase();
-  if(!client){ accountFeedback(clientUnavailableMessage()); return; }
+  var client=initSupabase(); /* puede faltar: manda el servidor */
   if(!guardBeforeSend()) return;
   var signUpBtn=document.getElementById("accountSignUp");
   var submit=document.getElementById("accountSubmit");
   signUpBtn.disabled=true; submit.disabled=true;
   accountFeedback("Creando tu cuenta…");
   var settled=false;
-  var finish=function(err){
+  var finish=function(err,okMsg){
     if(settled) return; settled=true;
     signUpBtn.disabled=Date.now()<loginGuard.lockedUntil;
     if(err){
@@ -4411,17 +4640,36 @@ document.getElementById("accountSignUp").addEventListener("click",function(){
       resetServerCaptcha();
       startMagicCooldown(60);
       /* Condicional también al registrar: no confirma si ya existía. */
-      accountFeedback("Si ese correo puede registrarse, te enviamos un enlace para confirmar tu cuenta y entrar. Revisa tu bandeja y la carpeta de spam; si no llega, podrás pedir otro en 1 minuto.","ok");
+      accountFeedback(okMsg||
+        "Si ese correo puede registrarse, te enviamos un enlace para confirmar tu cuenta y entrar. Revisa tu bandeja y la carpeta de spam; si no llega, podrás pedir otro en 1 minuto.","ok");
       renderAccountSession();
     }
     submit.disabled=Date.now()<loginGuard.lockedUntil||
       (!accountPasswordMode&&magicCooldownRemaining()>0);
   };
   setTimeout(function(){ finish({latKind:"timeout"}); },20000);
-  client.auth.signUp({email:email,password:password,
-    options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
-    .then(function(res){ finish(res.error); })
-    .catch(function(){ finish({latKind:"network"}); });
+  function directSignUp(){
+    if(!client){
+      finish({latServerMessage:clientUnavailableMessage(),latCount:false});
+      return;
+    }
+    client.auth.signUp({email:email,password:password,
+      options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
+      .then(function(res){ finish(res.error); })
+      .catch(function(){ finish({latKind:"network"}); });
+  }
+  /* Primero el servidor (/api/auth); si esa ruta no existe aquí,
+     el registro directo anterior. */
+  serverSession.disabled=false;
+  serverAuth("signup",email,password).then(function(res){
+    if(res===null){ directSignUp(); return; }
+    if(!res.ok){ finish(serverAuthError(res)); return; }
+    var data=res.data||{};
+    var okMsg=String(data.message||"").trim()||null;
+    if(serverUserFrom(data)){
+      establishFromServer(data).then(function(){ finish(null,okMsg); });
+    }else finish(null,okMsg);
+  }).catch(function(){ finish({latKind:"network"}); });
 });
 document.getElementById("accountPasswordToggle").addEventListener("click",function(){
   accountPasswordMode=!accountPasswordMode;
@@ -4883,6 +5131,339 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
     handleFailure(err);
   });
 });
+/* ===== Llave de acceso (passkey) =====
+   La llave vive en el dispositivo de la persona (huella, rostro o
+   PIN) y nunca sale de ahí: el navegador solo firma un reto que
+   manda el servidor (/api/passkey) y el servidor es el único que
+   puede validar esa firma y abrir la sesión. Nada de la llave se
+   guarda en esta página ni en el navegador. Si el dispositivo no
+   lo soporta, se explica en lenguaje simple y quedan el correo,
+   Google y la verificación en dos pasos. */
+var passkeyState={busy:false,registered:null,loadedFor:null,
+  confirmRemove:false};
+var PASSKEY_DEFAULT_STATUS=
+  "Entra con tu huella, tu rostro o el PIN de este dispositivo, "+
+  "sin contraseña. La llave vive en tu dispositivo, no se puede "+
+  "copiar ni robar, y solo el servidor puede validarla.";
+function passkeySupported(){
+  return !!(window.PublicKeyCredential&&navigator.credentials&&
+    navigator.credentials.create&&navigator.credentials.get&&
+    window.isSecureContext!==false);
+}
+function setPasskeyStatus(msg){
+  var el=document.getElementById("passkeyStatus");
+  if(el) el.textContent=msg;
+}
+function resetPasskeyUI(){
+  passkeyState.registered=null;
+  passkeyState.loadedFor=null;
+  passkeyState.confirmRemove=false;
+  var block=document.getElementById("passkeyBlock");
+  if(block) block.hidden=true;
+}
+function renderPasskeyState(){
+  var block=document.getElementById("passkeyBlock");
+  var registerBtn=document.getElementById("passkeyRegisterBtn");
+  var removeBtn=document.getElementById("passkeyRemoveBtn");
+  if(!block||!registerBtn||!removeBtn) return;
+  block.hidden=false;
+  if(!passkeySupported()){
+    setPasskeyStatus(
+      "Este dispositivo o navegador no admite llaves de acceso. "+
+      "Tu cuenta sigue protegida con tu correo, Google y la "+
+      "verificación en dos pasos; si tienes un teléfono o una "+
+      "computadora más reciente, ahí sí podrás crear tu llave.");
+    registerBtn.hidden=true;
+    removeBtn.hidden=true;
+    return;
+  }
+  registerBtn.hidden=false;
+  registerBtn.disabled=passkeyState.busy;
+  registerBtn.textContent=passkeyState.registered?
+    "Crear otra llave en este dispositivo":
+    "Crear llave de acceso en este dispositivo";
+  removeBtn.hidden=!passkeyState.registered;
+  removeBtn.disabled=passkeyState.busy;
+  removeBtn.textContent=passkeyState.confirmRemove?
+    "¿Seguro? Toca de nuevo para quitarlas":
+    "Quitar mis llaves de acceso";
+  if(passkeyState.registered)
+    setPasskeyStatus(
+      "Ya tienes una llave de acceso activa: puedes entrar con tu "+
+      "huella, tu rostro o el PIN de tu dispositivo, sin "+
+      "contraseña. Solo el servidor puede validar tu llave.");
+}
+function refreshPasskeyState(){
+  if(!supabaseUser){ resetPasskeyUI(); return; }
+  renderPasskeyState();
+  if(!passkeySupported()) return;
+  var userKey=supabaseUser.id||supabaseUser.email||"";
+  if(passkeyState.loadedFor===userKey) return;
+  passkeyState.loadedFor=userKey;
+  serverApi("/api/passkey","POST",{action:"status"},8000)
+    .then(function(res){
+      if(!supabaseUser) return;
+      if(res.ok&&res.data){
+        var d=res.data;
+        passkeyState.registered=!!(d.registered||
+          (typeof d.count==="number"&&d.count>0)||
+          (Array.isArray(d.passkeys)&&d.passkeys.length>0));
+        renderPasskeyState();
+      }
+      /* Si el servidor aún no responde aquí, queda el texto
+         general y el botón explica al tocarlo. */
+    }).catch(function(){});
+}
+function b64urlToBuffer(value){
+  var text=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+  while(text.length%4) text+="=";
+  var binary=window.atob(text);
+  var bytes=new Uint8Array(binary.length);
+  for(var i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return bytes.buffer;
+}
+function bufferToB64url(buffer){
+  if(!buffer) return null;
+  var bytes=new Uint8Array(buffer),binary="";
+  for(var i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+  return window.btoa(binary).replace(/\+/g,"-").replace(/\//g,"_")
+    .replace(/=+$/,"");
+}
+function decodeCredentialList(list){
+  if(!Array.isArray(list)) return list;
+  return list.map(function(item){
+    var copy={};
+    Object.keys(item||{}).forEach(function(k){ copy[k]=item[k]; });
+    if(typeof copy.id==="string") copy.id=b64urlToBuffer(copy.id);
+    return copy;
+  });
+}
+function passkeyOptionsFrom(data){
+  if(!data) return null;
+  return data.options||data.publicKey||data;
+}
+function encodePasskeyCredential(cred){
+  var response=cred.response||{};
+  var encoded={
+    id:cred.id,
+    rawId:bufferToB64url(cred.rawId),
+    type:cred.type,
+    authenticatorAttachment:cred.authenticatorAttachment||null,
+    clientExtensionResults:cred.getClientExtensionResults?
+      cred.getClientExtensionResults():{},
+    response:{
+      clientDataJSON:bufferToB64url(response.clientDataJSON)
+    }
+  };
+  if(response.attestationObject)
+    encoded.response.attestationObject=
+      bufferToB64url(response.attestationObject);
+  if(response.authenticatorData)
+    encoded.response.authenticatorData=
+      bufferToB64url(response.authenticatorData);
+  if(response.signature)
+    encoded.response.signature=bufferToB64url(response.signature);
+  if(response.userHandle)
+    encoded.response.userHandle=bufferToB64url(response.userHandle);
+  if(response.getTransports){
+    try{ encoded.response.transports=response.getTransports(); }
+    catch(e){}
+  }
+  return encoded;
+}
+function passkeyErrorMessage(err,context){
+  var name=String((err&&err.name)||"");
+  if(name==="NotAllowedError")
+    return context==="login"?
+      "No se completó el acceso con tu llave: se canceló o pasó el tiempo. Inténtalo de nuevo o entra con tu correo o con Google.":
+      "No se creó la llave: se canceló o pasó el tiempo. Puedes intentarlo de nuevo cuando quieras; tu cuenta sigue protegida.";
+  if(name==="InvalidStateError")
+    return "Este dispositivo ya tiene una llave de acceso para tu cuenta. Ya puedes usarla para entrar, sin crear otra.";
+  if(name==="NotSupportedError"||name==="SecurityError")
+    return "Este dispositivo no pudo crear o usar la llave de acceso. Prueba en tu teléfono o en una computadora más reciente; mientras tanto entra con tu correo o con Google.";
+  if(name==="AbortError")
+    return "Se interrumpió el proceso. Inténtalo de nuevo cuando estés listo.";
+  return context==="login"?
+    "No pudimos validar tu llave de acceso. Entra con tu correo o con Google e inténtalo de nuevo desde Mi cuenta.":
+    "No pudimos crear tu llave de acceso. Revisa tu conexión e inténtalo de nuevo; tu cuenta sigue protegida.";
+}
+var PASSKEY_NOT_READY=
+  "Las llaves de acceso se están activando en el servidor. Tu "+
+  "cuenta sigue protegida con tu correo, Google y la verificación "+
+  "en dos pasos; inténtalo de nuevo más tarde.";
+document.getElementById("passkeyRegisterBtn")
+  .addEventListener("click",function(){
+  if(passkeyState.busy||!supabaseUser) return;
+  if(!passkeySupported()){ renderPasskeyState(); return; }
+  passkeyState.busy=true;
+  passkeyState.confirmRemove=false;
+  renderPasskeyState();
+  setPasskeyStatus("Preparando tu llave de acceso…");
+  function done(msg){
+    passkeyState.busy=false;
+    renderPasskeyState();
+    if(msg) setPasskeyStatus(msg);
+  }
+  serverApi("/api/passkey","POST",{action:"register-options"},15000)
+    .then(function(res){
+      if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return null; }
+      if(!res.ok){
+        var err=serverAuthError(res);
+        done(err.latServerMessage||
+          "No pudimos preparar tu llave de acceso. Revisa tu conexión e inténtalo de nuevo; tu cuenta sigue protegida.");
+        return null;
+      }
+      var options=passkeyOptionsFrom(res.data);
+      if(!options||!options.challenge||!options.user){
+        done(PASSKEY_NOT_READY);
+        return null;
+      }
+      options.challenge=b64urlToBuffer(options.challenge);
+      if(typeof options.user.id==="string")
+        options.user.id=b64urlToBuffer(options.user.id);
+      if(options.excludeCredentials)
+        options.excludeCredentials=
+          decodeCredentialList(options.excludeCredentials);
+      setPasskeyStatus(
+        "Confirma con tu huella, tu rostro o el PIN de este dispositivo para crear tu llave.");
+      return navigator.credentials.create({publicKey:options});
+    }).then(function(cred){
+      if(!cred) return null;
+      setPasskeyStatus("Validando tu llave en el servidor…");
+      return serverApi("/api/passkey","POST",
+        {action:"register-verify",
+         credential:encodePasskeyCredential(cred)},15000);
+    }).then(function(res){
+      if(!res) return;
+      if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
+      if(!res.ok){
+        var err=serverAuthError(res);
+        done(err.latServerMessage||
+          "El servidor no pudo validar tu llave de acceso. Inténtalo de nuevo; tu cuenta sigue protegida.");
+        return;
+      }
+      passkeyState.registered=true;
+      done("Listo: tu llave de acceso quedó activa. La próxima vez entra con tu huella, tu rostro o el PIN de este dispositivo, sin contraseña.");
+    }).catch(function(err){
+      done(passkeyErrorMessage(err,"register"));
+    });
+});
+document.getElementById("passkeyRemoveBtn")
+  .addEventListener("click",function(){
+  if(passkeyState.busy||!supabaseUser) return;
+  if(!passkeyState.confirmRemove){
+    passkeyState.confirmRemove=true;
+    renderPasskeyState();
+    setPasskeyStatus(
+      "Esto quita tus llaves de acceso de tu cuenta: ya no podrás entrar con huella, rostro o PIN hasta crear una nueva. Toca de nuevo para confirmar.");
+    return;
+  }
+  passkeyState.busy=true;
+  renderPasskeyState();
+  serverApi("/api/passkey","POST",{action:"remove"},12000)
+    .then(function(res){
+      passkeyState.busy=false;
+      passkeyState.confirmRemove=false;
+      if(res.ok){
+        passkeyState.registered=false;
+        renderPasskeyState();
+        setPasskeyStatus(
+          "Tus llaves de acceso se quitaron. Puedes crear una nueva cuando quieras; tu cuenta sigue protegida con tu correo, Google y la verificación en dos pasos.");
+      }else{
+        renderPasskeyState();
+        setPasskeyStatus(apiUnavailable(res)?PASSKEY_NOT_READY:
+          "No pudimos quitar tus llaves de acceso. Revisa tu conexión e inténtalo de nuevo.");
+      }
+    }).catch(function(){
+      passkeyState.busy=false;
+      passkeyState.confirmRemove=false;
+      renderPasskeyState();
+      setPasskeyStatus(
+        "No pudimos quitar tus llaves de acceso. Revisa tu conexión e inténtalo de nuevo.");
+    });
+});
+document.getElementById("passkeyLoginBtn")
+  .addEventListener("click",function(){
+  if(passkeyState.busy||supabaseUser) return;
+  if(loginIsLocked(true)) return;
+  if(!passkeySupported()){
+    accountFeedback(
+      "Este dispositivo o navegador no admite llaves de acceso. Entra con tu correo o con Google.");
+    return;
+  }
+  var btn=this;
+  passkeyState.busy=true;
+  btn.disabled=true;
+  serverSession.disabled=false;
+  accountFeedback("Preparando tu llave de acceso…");
+  function done(msg,kind){
+    passkeyState.busy=false;
+    btn.disabled=Date.now()<loginGuard.lockedUntil;
+    if(msg) accountFeedback(msg,kind);
+  }
+  var email=cleanEmail(document.getElementById("accountEmailInput").value);
+  var body={action:"login-options"};
+  if(email&&validEmail(email)) body.email=email;
+  serverApi("/api/passkey","POST",body,15000).then(function(res){
+    if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return null; }
+    if(!res.ok){
+      var err=serverAuthError(res);
+      if(Number(err.retryAfterSec)>0){
+        loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,
+          Date.now()+Number(err.retryAfterSec)*1000);
+        persistLoginGuard(); updateLockUI();
+        if(loginGuard.timer) clearInterval(loginGuard.timer);
+        loginGuard.timer=setInterval(updateLockUI,250);
+      }
+      done(err.latServerMessage||
+        "No pudimos preparar el acceso con tu llave. Entra con tu correo o con Google e inténtalo de nuevo.");
+      return null;
+    }
+    var options=passkeyOptionsFrom(res.data);
+    if(!options||!options.challenge){ done(PASSKEY_NOT_READY); return null; }
+    options.challenge=b64urlToBuffer(options.challenge);
+    if(options.allowCredentials)
+      options.allowCredentials=
+        decodeCredentialList(options.allowCredentials);
+    accountFeedback(
+      "Confirma con tu huella, tu rostro o el PIN de este dispositivo para entrar.");
+    return navigator.credentials.get({publicKey:options});
+  }).then(function(cred){
+    if(!cred) return null;
+    accountFeedback("Validando tu llave en el servidor…");
+    return serverApi("/api/passkey","POST",
+      {action:"login-verify",
+       credential:encodePasskeyCredential(cred)},15000);
+  }).then(function(res){
+    if(!res) return;
+    if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
+    if(!res.ok){
+      var err=serverAuthError(res);
+      passkeyState.busy=false;
+      btn.disabled=Date.now()<loginGuard.lockedUntil;
+      handleAuthError(err,"password");
+      return;
+    }
+    var data=res.data||{};
+    establishFromServer(data).then(function(established){
+      passkeyState.busy=false;
+      if(established){
+        resetLoginGuard(false);
+        accountFeedback(
+          String(data.message||"").trim()||
+          "Sesión iniciada con tu llave de acceso. Bienvenida a L’Atelier.",
+          "ok");
+        renderAccountSession();
+      }else{
+        btn.disabled=false;
+        accountFeedback(
+          "Tu llave fue aceptada, pero no pudimos cargar tu cuenta aquí. Recarga la página; si sigue igual, entra con tu correo o con Google.");
+      }
+    });
+  }).catch(function(err){
+    done(passkeyErrorMessage(err,"login"));
+  });
+});
 /* Cierre de sesión: borra la cookie del servidor (DELETE
    /api/session) y cierra en Supabase. scope "local" solo este
    dispositivo; "global" invalida la sesión en todos. */
@@ -4891,7 +5472,13 @@ function performSignOut(scope){
   var global=scope==="global";
   serverSession.disabled=true;
   var wasUserOnly=serverSession.userOnly;
-  deleteServerSession();
+  /* Primero el servidor cierra la sesión y borra su cookie
+     (/api/auth); después se limpia la cookie de sesión. Si esas
+     rutas no existen aquí, el cierre directo de abajo basta. */
+  var serverLogout=serverApi("/api/auth","POST",
+    {action:"logout",scope:global?"global":"local"},6000)
+    .then(function(res){ deleteServerSession(); return res; })
+    .catch(function(){ deleteServerSession(); return null; });
   purgeLocalAuthTokens();
   function done(msg){
     supabaseUser=null; serverSession.userOnly=false;
@@ -4906,9 +5493,16 @@ function performSignOut(scope){
     accountFeedback(msg);
   }
   if(!supabaseClient||wasUserOnly){
-    done(global?
-      "Sesión cerrada en este navegador. Para cerrar también los demás dispositivos, vuelve a iniciar sesión y usa esta opción de nuevo.":
-      "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+    /* La sesión vivía en el servidor: se espera su cierre (con
+       límite de tiempo) antes de darla por cerrada aquí. */
+    serverLogout.then(function(res){
+      var serverClosed=!!(res&&res.ok);
+      done(global&&!serverClosed?
+        "Sesión cerrada en este navegador. Para cerrar también los demás dispositivos, vuelve a iniciar sesión y usa esta opción de nuevo.":
+        global?
+        "Sesión cerrada en todos los dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.":
+        "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+    });
     return;
   }
   supabaseClient.auth.signOut({scope:global?"global":"local"})
