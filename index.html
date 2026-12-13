@@ -917,6 +917,57 @@ body.account-mode{padding-bottom:0}
   .account-panel .account-inner h1{margin-top:26px}
   .account-cookies{padding-top:44px}
 }
+
+/* ===== Para ti: recomendaciones automáticas en portada =====
+   Se calculan en el navegador con las historias guardadas de la
+   cuenta (servidor) y las categorías leídas en esta visita
+   (memoria de la sesión). Nada se guarda en este dispositivo. */
+.for-you{padding:10px 0 46px}
+.for-you-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;border-bottom:2px solid var(--fg);padding-bottom:10px;margin-bottom:14px}
+.for-you-head h2{font-family:var(--sans);font-weight:500;font-size:.82rem;letter-spacing:.28em;text-transform:uppercase}
+.for-you-head h2 .fy-mark{font-weight:300;text-transform:none;letter-spacing:0;font-size:1rem;margin-right:8px}
+.for-you-note{color:var(--muted);font-size:.9rem;line-height:1.6;margin:0 0 26px;max-width:720px}
+.for-you-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.for-you-grid .card img{aspect-ratio:4/3}
+.for-you-reason{font-size:.72rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:10px 0 0}
+@media (max-width:980px){.for-you-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){
+  .for-you-grid{grid-template-columns:1fr;gap:34px}
+  .for-you-grid .card img{aspect-ratio:4/3}
+}
+
+/* ===== Resumen automático + traducción al inglés en el artículo =====
+   Resumen breve generado del propio texto del artículo, en el
+   navegador, sin claves ni servicios de pago. La traducción usa
+   la traducción integrada del navegador cuando está disponible;
+   si no, se muestra una versión resumida en inglés. */
+.translate-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:26px 0 0}
+.translate-btn{display:inline-flex;align-items:center;gap:10px;background:transparent;border:1px solid var(--fg);color:var(--fg);border-radius:999px;padding:12px 22px;min-height:48px;font-size:.74rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase}
+.translate-btn:hover{background:var(--fg);color:var(--bg)}
+.translate-btn:disabled{opacity:.45;cursor:wait}
+.translate-btn svg{width:19px;height:19px;flex:none}
+.translate-status{color:var(--muted);font-size:.88rem;line-height:1.55;margin:0;flex:1 1 240px}
+.ai-summary{border-top:2px solid var(--fg);border-bottom:1px solid var(--line);padding:20px 2px 18px;margin:22px 0 6px}
+.ai-summary h2{font-family:var(--sans);font-weight:500;font-size:.78rem;letter-spacing:.24em;text-transform:uppercase;margin:0 0 14px}
+.ai-summary ul{margin:0;padding-left:20px}
+.ai-summary li{font-size:1rem;line-height:1.7;font-weight:300;margin:8px 0}
+.ai-summary .summary-note{color:var(--muted);font-size:.82rem;line-height:1.55;margin:14px 0 0}
+.en-summary{border:1px solid var(--line);padding:18px 20px;margin-top:18px}
+.en-summary h3{font-family:var(--sans);font-weight:500;font-size:.78rem;letter-spacing:.24em;text-transform:uppercase;margin:0 0 10px}
+.en-summary p{font-size:1rem;line-height:1.7;font-weight:300;margin:10px 0}
+.en-summary .summary-note{color:var(--muted);font-size:.82rem}
+@media (min-width:1024px){
+  .article-page{grid-template-rows:auto minmax(140px,1fr) auto auto minmax(140px,1fr) auto auto auto auto auto auto auto auto auto auto auto auto auto}
+  .article-page>.back-link:last-child{grid-row:17}
+  .save-story{grid-row:7/16}
+  .article-ad{grid-row:7/16}
+  .translate-row{grid-column:2;grid-row:11;margin-top:14px}
+  .ai-summary{grid-column:2;grid-row:12}
+  .article-page .body{grid-row:13}
+  .article-page .sources{grid-row:14}
+  .article-page .actions{grid-row:15}
+  .related{grid-row:16}
+}
 </style>
 </head>
 <body>
@@ -1012,6 +1063,20 @@ body.account-mode{padding-bottom:0}
           <p class="byline">13 de diciembre de 2026</p></span>
         </a>
       </div>
+    </div>
+  </section>
+
+  <!-- Para ti: recomendaciones automáticas según historias guardadas
+       de la cuenta y categorías leídas en esta visita. Se calculan
+       en el navegador; nada se guarda en este dispositivo. -->
+  <section class="for-you" id="forYou" aria-labelledby="forYouTitle">
+    <div class="wrap">
+      <div class="for-you-head">
+        <h2 id="forYouTitle"><span class="fy-mark">Automático</span>Para ti</h2>
+        <p class="pinned-meta" id="forYouMeta">Recomendaciones de la edición</p>
+      </div>
+      <p class="for-you-note" id="forYouNote">Guarda historias en tu cuenta o lee artículos en esta visita y esta selección se ajustará a tus categorías. Se calcula aquí, en tu navegador: nada se guarda en este dispositivo.</p>
+      <div class="for-you-grid" id="forYouGrid"></div>
     </div>
   </section>
 
@@ -1169,6 +1234,23 @@ body.account-mode{padding-bottom:0}
       <img src="assets/img-1.svg" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter" loading="lazy">
       </a>
   </aside>
+  <div class="translate-row" id="translateRow">
+    <button class="translate-btn" id="translateBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+      <span id="translateBtnText">Traducir al inglés</span>
+    </button>
+    <p class="translate-status" id="translateStatus" aria-live="polite">Traducción automática con la traducción integrada de tu navegador, cuando está disponible.</p>
+  </div>
+  <section class="ai-summary" id="aiSummary" aria-labelledby="aiSummaryTitle">
+    <h2 id="aiSummaryTitle">Resumen automático</h2>
+    <ul id="aiSummaryList"></ul>
+    <p class="summary-note">Resumen automático generado del propio texto de este artículo, en tu navegador. Para el contexto completo, lee la historia entera.</p>
+    <div class="en-summary" id="enSummary" hidden lang="en">
+      <h3>English summary</h3>
+      <div id="enSummaryBody"></div>
+      <p class="summary-note" id="enSummaryNote"></p>
+    </div>
+  </section>
   <div class="body" id="readerBody"></div>
   <p class="sources" id="readerSource" style="color:var(--muted)"></p>
   <div class="actions">
@@ -2591,6 +2673,9 @@ function renderArticle(id){
     document.getElementById("readerSource").innerHTML="";
     document.getElementById("relatedBox").hidden=true;
     document.getElementById("articleAd").hidden=true;
+    document.getElementById("aiSummary").hidden=true;
+    document.getElementById("translateRow").hidden=true;
+    resetTranslate(null);
     document.title="Historia no encontrada — L’Atelier";
     window.scrollTo(0,0);
     return;
@@ -2630,6 +2715,9 @@ function renderArticle(id){
   }).join("");
   document.getElementById("readerSource").innerHTML=a.src?('Fuente verificada: <a href="'+escHTML(safeHttpsUrl(a.src))+'" target="_blank" rel="noopener" style="color:var(--fg)">'+escHTML(a.srcName)+"</a> · <a href=\"#/categoria/"+encodeURIComponent(catSlug(a.sec))+"\" style=\"color:var(--fg)\">Más de "+escHTML(a.sec)+"</a> · <a href=\"#/archivo\" style=\"color:var(--fg)\">Todo el archivo</a>"):"";
   document.getElementById("readerFeedback").textContent="";
+  resetTranslate(a);
+  renderSummary(a);
+  recordSessionRead(a);
   var mins=articleMinutes(a);
   document.getElementById("audioMinutes").textContent=mins+(mins===1?" minuto":" minutos");
   updateSaveBtn();
@@ -2668,6 +2756,461 @@ function renderRelated(a){
   });
   observeReveals(box);
 }
+/* ===== Para ti, resumen automático y traducción al inglés =====
+   Sin claves ni servicios de pago y sin guardar nada en local:
+   - «Para ti» se calcula en el navegador con las historias
+     guardadas de la cuenta (que viven en el servidor y llegan por
+     SavedStore) y las categorías leídas en esta visita, que solo
+     existen en memoria y desaparecen al recargar o cerrar.
+   - El resumen es extractivo: elige las frases más representativas
+     del propio texto del artículo, aquí mismo.
+   - La traducción usa la traducción integrada del navegador
+     (Translator) cuando está disponible; si no, muestra una
+     versión resumida en inglés con los datos clave y lo dice
+     claramente. */
+var sessionReads=[];
+var SUMMARY_STOP={"para":1,"como":1,"desde":1,"hasta":1,"sobre":1,"entre":1,"cuando":1,"donde":1,"esta":1,"este":1,"esto":1,"estos":1,"estas":1,"años":1,"nueva":1,"nuevo":1,"primera":1,"primer":1,"tambien":1,"también":1,"pero":1,"porque":1,"aunque":1,"mientras":1,"despues":1,"después":1,"antes":1,"contra":1,"segun":1,"según":1,"cada":1,"todo":1,"toda":1,"todos":1,"todas":1,"otro":1,"otra":1,"otros":1,"otras":1,"mismo":1,"misma":1,"hace":1,"hacer":1,"puede":1,"pueden":1,"tiene":1,"tienen":1,"ser":1,"son":1,"fue":1,"han":1,"hay":1,"muy":1,"mas":1,"más":1,"sin":1,"con":1,"por":1,"del":1,"las":1,"los":1,"una":1,"uno":1,"unas":1,"unos":1,"que":1,"qué":1,"quien":1,"quién":1};
+function contentWords(text){
+  return normText(text).replace(/[^a-z0-9 ]/g," ").split(/\s+/)
+    .filter(function(w){ return w.length>3&&!SUMMARY_STOP[w]; });
+}
+function splitSentences(text){
+  var parts=String(text||"").replace(/\s+/g," ").trim()
+    .match(/[^.!?…]+[.!?…]+["»”)]?|[^.!?…]+$/g)||[];
+  return parts.map(function(s){ return s.trim(); }).filter(function(s){ return s.length>0; });
+}
+function articleSummary(a){
+  var freq={};
+  contentWords(a.title+" "+a.dek+" "+a.body.join(" ")).forEach(function(w){
+    freq[w]=(freq[w]||0)+1;
+  });
+  var titleWords={};
+  contentWords(a.title).forEach(function(w){ titleWords[w]=1; });
+  var candidates=[];
+  function addSentences(text,paraIndex,base){
+    splitSentences(text).forEach(function(sent,sentIndex){
+      if(sent.length<45||sent.length>300) return;
+      var words=contentWords(sent);
+      if(words.length<7) return;
+      var score=base;
+      var seen={};
+      words.forEach(function(w){
+        if(seen[w]) return; seen[w]=1;
+        score+=Math.min(freq[w]||0,6);
+        if(titleWords[w]) score+=4;
+      });
+      score=score/Math.sqrt(words.length);
+      score+=Math.max(0,3-paraIndex*0.35);      /* lo primero suele contar lo esencial */
+      score-=sentIndex*0.15;
+      if(/\d/.test(sent)) score+=1.2;           /* fechas y cifras concretas */
+      candidates.push({text:sent,order:paraIndex*100+sentIndex,score:score,words:seen});
+    });
+  }
+  addSentences(a.dek,-1,6);
+  a.body.forEach(function(par,i){
+    if(par.indexOf("## ")===0) return;
+    addSentences(par,i,0);
+  });
+  candidates.sort(function(p,q){ return q.score-p.score; });
+  var picked=[];
+  candidates.forEach(function(c){
+    if(picked.length>=3) return;
+    var tooSimilar=picked.some(function(p){
+      var shared=0,total=0;
+      Object.keys(c.words).forEach(function(w){ total++; if(p.words[w]) shared++; });
+      return total&&shared/total>0.55;
+    });
+    if(!tooSimilar) picked.push(c);
+  });
+  if(!picked.length&&a.dek) return [a.dek];
+  picked.sort(function(p,q){ return p.order-q.order; });
+  return picked.map(function(c){
+    return /[.!?…]["»”)]?$/.test(c.text)?c.text:c.text+".";
+  });
+}
+var currentSummaryEs=[];
+function renderSummaryList(items){
+  var list=document.getElementById("aiSummaryList");
+  if(!list) return;
+  list.innerHTML="";
+  items.forEach(function(text){
+    var li=document.createElement("li");
+    li.textContent=text;
+    list.appendChild(li);
+  });
+}
+function renderSummary(a){
+  currentSummaryEs=articleSummary(a);
+  renderSummaryList(currentSummaryEs);
+  var box=document.getElementById("aiSummary");
+  if(box) box.hidden=false;
+  var row=document.getElementById("translateRow");
+  if(row) row.hidden=false;
+}
+function recordSessionRead(a){
+  sessionReads=sessionReads.filter(function(x){ return x.id!==a.id; });
+  sessionReads.unshift({id:a.id,sec:a.sec});
+  if(sessionReads.length>12) sessionReads=sessionReads.slice(0,12);
+  renderForYou();
+}
+function renderForYou(){
+  var grid=document.getElementById("forYouGrid");
+  if(!grid||typeof SavedStore==="undefined"||!SavedStore||
+     typeof ARTICLES==="undefined"||typeof byId==="undefined") return;
+  var note=document.getElementById("forYouNote");
+  var meta=document.getElementById("forYouMeta");
+  var savedArticles=SavedStore.list()
+    .map(function(x){ return byId[x.id]; }).filter(Boolean);
+  var readArticles=sessionReads
+    .map(function(x){ return byId[x.id]; }).filter(Boolean);
+  var exclude={};
+  savedArticles.concat(readArticles).forEach(function(a){ exclude[a.id]=1; });
+  var catScore={},catReason={},tokenWeight={};
+  savedArticles.forEach(function(a,i){
+    catScore[a.sec]=(catScore[a.sec]||0)+Math.max(1.2,3-i*0.5);
+    catReason[a.sec]="Porque guardaste "+a.sec;
+    contentWords(a.title+" "+a.dek).forEach(function(w){
+      tokenWeight[w]=Math.min((tokenWeight[w]||0)+1,3);
+    });
+  });
+  readArticles.forEach(function(a,i){
+    catScore[a.sec]=(catScore[a.sec]||0)+Math.max(0.6,2-i*0.3);
+    if(!catReason[a.sec])
+      catReason[a.sec]="Porque leíste "+a.sec+" en esta visita";
+    contentWords(a.title+" "+a.dek).forEach(function(w){
+      tokenWeight[w]=Math.min((tokenWeight[w]||0)+0.7,3);
+    });
+  });
+  var hasSignals=savedArticles.length>0||readArticles.length>0;
+  var picks=[];
+  if(hasSignals){
+    var scored=ARTICLES.filter(function(a){ return !exclude[a.id]; })
+      .map(function(a){
+        var tokenScore=0,seen={};
+        contentWords(a.title+" "+a.dek).forEach(function(w){
+          if(seen[w]) return; seen[w]=1;
+          if(tokenWeight[w]) tokenScore+=tokenWeight[w]*0.35;
+        });
+        var score=(catScore[a.sec]||0)+Math.min(tokenScore,4)+
+          (a.pinned?0.8:0)+(a.archive?-0.4:0.5)+
+          Math.max(0,(a.year-2020))*0.03;
+        var reason=catReason[a.sec]||
+          (tokenScore>=1.4?
+            (savedArticles.length?
+              "En la línea de lo que guardaste":
+              "En la línea de lo que leíste en esta visita"):
+            "De la edición de hoy");
+        return {a:a,score:score,reason:reason};
+      })
+      .sort(function(p,q){ return q.score-p.score||byRecent(p.a,q.a); });
+    var perCat={};
+    scored.forEach(function(x){
+      if(picks.length>=4) return;
+      if((perCat[x.a.sec]||0)>=2) return;
+      perCat[x.a.sec]=(perCat[x.a.sec]||0)+1;
+      picks.push(x);
+    });
+    scored.forEach(function(x){
+      if(picks.length>=4) return;
+      if(picks.indexOf(x)===-1) picks.push(x);
+    });
+    var topCats=Object.keys(catScore)
+      .sort(function(p,q){ return catScore[q]-catScore[p]; }).slice(0,3);
+    if(meta) meta.textContent="Tus categorías: "+topCats.join(" · ");
+    if(note){
+      var basis=[];
+      if(savedArticles.length)
+        basis.push("tus historias guardadas en tu cuenta");
+      if(readArticles.length)
+        basis.push("las categorías que leíste en esta visita");
+      note.textContent="Según "+basis.join(" y ")+
+        ". Se calcula aquí, en tu navegador: nada se guarda en este dispositivo.";
+    }
+  }else{
+    var seenIds={},pool=[];
+    ARTICLES.filter(function(a){ return a.pinned; })
+      .sort(function(p,q){ return p.pinned-q.pinned; })
+      .concat(ARTICLES.filter(function(a){ return !a.archive; }).sort(byRecent))
+      .forEach(function(a){
+        if(seenIds[a.id]) return; seenIds[a.id]=1; pool.push(a);
+      });
+    picks=pool.slice(0,4).map(function(a){
+      return {a:a,score:0,reason:"De la edición de hoy"};
+    });
+    if(meta) meta.textContent="Recomendaciones de la edición";
+    if(note) note.textContent=
+      "Guarda historias en tu cuenta o lee artículos en esta visita y esta selección se ajustará a tus categorías. Se calcula aquí, en tu navegador: nada se guarda en este dispositivo.";
+  }
+  grid.innerHTML="";
+  picks.forEach(function(x){
+    var a=x.a;
+    var card=document.createElement("a");
+    card.className="card reveal";
+    card.href=articleHref(a.id);
+    card.innerHTML='<span class="ph"><img src="'+escHTML(safeAssetUrl(a.img))+
+      '" alt="'+escHTML(a.alt)+'" loading="lazy"></span>'+
+      '<p class="kicker">'+escHTML(a.sec)+' · '+escHTML(a.year)+'</p>'+
+      '<h3>'+escHTML(a.title)+'</h3>'+
+      '<p class="dek-card" style="color:var(--muted);font-size:.92rem;margin:8px 0 0;line-height:1.55">'+
+      escHTML(a.dek)+'</p>'+
+      '<p class="for-you-reason">'+escHTML(x.reason)+'</p>'+
+      '<p class="byline">'+escHTML(a.by)+'</p>';
+    grid.appendChild(card);
+  });
+  var section=document.getElementById("forYou");
+  if(section) section.hidden=!picks.length;
+}
+
+/* Traducción al inglés: integrada del navegador o resumen en inglés */
+var CATEGORY_EN={"Moda":"Fashion","Pasarela":"Runway","Belleza":"Beauty",
+  "Cultura":"Culture","Celebridades":"Celebrities",
+  "Estilo de vida":"Lifestyle","Compras":"Shopping","El Taller":"The Atelier"};
+var MONTH_EN={"enero":"January","febrero":"February","marzo":"March",
+  "abril":"April","mayo":"May","junio":"June","julio":"July",
+  "agosto":"August","septiembre":"September","setiembre":"September",
+  "octubre":"October","noviembre":"November","diciembre":"December"};
+var translateState={mode:"es",busy:false,articleId:null,english:null,authorEs:""};
+function setTranslateUI(btnText,statusText,pressed){
+  var btn=document.getElementById("translateBtn");
+  var label=document.getElementById("translateBtnText");
+  var status=document.getElementById("translateStatus");
+  if(label) label.textContent=btnText;
+  if(status) status.textContent=statusText;
+  if(btn){
+    btn.setAttribute("aria-pressed",pressed?"true":"false");
+    btn.disabled=translateState.busy;
+  }
+}
+function resetTranslate(a){
+  translateState={mode:"es",busy:false,articleId:a?a.id:null,
+    english:null,authorEs:""};
+  var en=document.getElementById("enSummary");
+  if(en) en.hidden=true;
+  var sumTitle=document.getElementById("aiSummaryTitle");
+  if(sumTitle) sumTitle.textContent="Resumen automático";
+  var view=document.getElementById("articleView");
+  if(view) view.setAttribute("lang","es");
+  setTranslateUI("Traducir al inglés",
+    "Traducción automática con la traducción integrada de tu navegador, cuando está disponible.",
+    false);
+}
+function keyNamesEn(a){
+  var text=a.title+". "+a.dek+" "+a.body.slice(0,4).join(" ");
+  var skip={"La":1,"El":1,"En":1,"De":1,"Del":1,"Una":1,"Un":1,"Por":1,
+    "Con":1,"Para":1,"Los":1,"Las":1,"Su":1,"Es":1,"Se":1,"Al":1,
+    "Como":1,"Más":1,"Esta":1,"Este":1,"Ese":1,"Esa":1,"Pero":1,
+    "Sin":1,"Sobre":1,"Entre":1,"Cuando":1,"Donde":1,"También":1,
+    "Después":1,"Antes":1,"Cada":1,"Todo":1,"Toda":1,"Otro":1,
+    "Otra":1,"Hay":1,"Fue":1,"Son":1,"Han":1,"Muy":1,"Ya":1,"No":1,
+    "Si":1,"Lo":1,"Le":1,"Me":1,"Te":1,"Nos":1,"A":1,"Y":1,"O":1,
+    "E":1,"U":1,"L’Atelier":1,"L'Atelier":1};
+  var counts={},order=[];
+  var re=/[A-ZÁÉÍÓÚÑ][a-záéíóúñü'’-]*(?:\s+(?:de|del|la|le|di|von|van|&|x)\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü'’-]*|\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü'’-]*)*/g;
+  var m;
+  while((m=re.exec(text))!==null){
+    var name=m[0].trim().replace(/\s+(de|del|la|le|di|von|van|&|x)$/,"");
+    var first=name.split(/\s+/)[0];
+    if(name.length<3||skip[first]||skip[name]) continue;
+    if(/^(Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Septiembre|Octubre|Noviembre|Diciembre)$/.test(name)) continue;
+    if(!counts[name]) order.push(name);
+    counts[name]=(counts[name]||0)+1;
+  }
+  return order.sort(function(p,q){
+      return counts[q]-counts[p]||q.length-p.length;
+    })
+    .filter(function(name,i,arr){
+      return !arr.some(function(other,j){
+        return j<i&&(other.indexOf(name)!==-1||name.indexOf(other)!==-1);
+      });
+    }).slice(0,5);
+}
+function keyDatesEn(a){
+  var text=a.dek+" "+a.body.join(" ");
+  var found=[],seen={};
+  var re=/(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+de\s+(\d{4})/gi;
+  var m;
+  while((m=re.exec(text))!==null){
+    var label=MONTH_EN[m[2].toLowerCase()]+" "+m[1]+", "+m[3];
+    if(!seen[label]){ seen[label]=1; found.push(label); }
+    if(found.length>=3) break;
+  }
+  if(!found.length&&a.year) found.push(String(a.year));
+  return found;
+}
+function showEnglishSummary(a){
+  var box=document.getElementById("enSummary");
+  var body=document.getElementById("enSummaryBody");
+  var note=document.getElementById("enSummaryNote");
+  if(!box||!body) return;
+  var cat=CATEGORY_EN[a.sec]||a.sec;
+  var names=keyNamesEn(a);
+  var dates=keyDatesEn(a);
+  body.innerHTML="";
+  var p=document.createElement("p");
+  p.textContent="This "+cat+" story from L’Atelier"+
+    (dates.length?" ("+dates.join("; ")+")":"")+
+    (names.length?
+      " follows "+names.join(", ")+", and what their choices mean for luxury fashion now.":
+      " reports on the people, houses and places at the center of luxury fashion now.");
+  body.appendChild(p);
+  if(names.length){
+    var ul=document.createElement("ul");
+    names.forEach(function(name){
+      var li=document.createElement("li");
+      li.textContent=name;
+      ul.appendChild(li);
+    });
+    body.appendChild(ul);
+  }
+  if(note) note.textContent=
+    "Your browser does not offer built-in translation here, so this is a short English summary with the story’s key names and dates — not the full article. For the complete text in English, use your browser’s Translate option, or open L’Atelier in Chrome, where built-in translation may be available.";
+  box.hidden=false;
+  translateState.mode="en-summary";
+  setTranslateUI("Ocultar resumen en inglés",
+    "Tu navegador no ofrece traducción integrada aquí, así que mostramos una versión resumida en inglés con los nombres y fechas clave. Para el texto completo en inglés, usa la opción «Traducir» de tu navegador o abre L’Atelier en Chrome.",
+    true);
+  box.scrollIntoView({block:"nearest"});
+}
+function applyEnglish(a,en){
+  translateState.english=en;
+  translateState.mode="en";
+  if(!translateState.authorEs)
+    translateState.authorEs=document.getElementById("readerAuthor").textContent;
+  document.getElementById("readerKicker").textContent=CATEGORY_EN[a.sec]||a.sec;
+  document.getElementById("readerTitle").textContent=en.title;
+  document.getElementById("readerAuthor").textContent=
+    translateState.authorEs.replace(/^Por\s+/i,"By ");
+  document.getElementById("readerDek").textContent=en.dek;
+  renderSummaryList(en.summary);
+  var title=document.getElementById("aiSummaryTitle");
+  if(title) title.textContent="Quick summary";
+  var children=document.querySelectorAll("#readerBody > *");
+  children.forEach(function(el,i){
+    if(en.body[i]!=null) el.textContent=en.body[i];
+  });
+  var view=document.getElementById("articleView");
+  if(view) view.setAttribute("lang","en");
+  document.title=en.title+" — L’Atelier";
+  setTranslateUI("Ver original en español",
+    "Traducción automática al inglés, hecha en tu navegador. Puede tener matices distintos al original.",
+    true);
+  if(typeof setAudioUI==="function") setAudioUI();
+}
+function restoreSpanish(a){
+  translateState.mode="es";
+  document.getElementById("readerKicker").textContent=a.sec;
+  document.getElementById("readerTitle").textContent=a.title;
+  if(translateState.authorEs)
+    document.getElementById("readerAuthor").textContent=translateState.authorEs;
+  document.getElementById("readerDek").textContent=a.dek;
+  renderSummaryList(currentSummaryEs);
+  var title=document.getElementById("aiSummaryTitle");
+  if(title) title.textContent="Resumen automático";
+  document.getElementById("readerBody").innerHTML=a.body.map(function(par,i){
+    if(par.indexOf("## ")===0) return "<h2 data-para=\""+i+"\">"+escHTML(par.slice(3))+"</h2>";
+    return "<p data-para=\""+i+"\">"+escHTML(par)+"</p>";
+  }).join("");
+  var view=document.getElementById("articleView");
+  if(view) view.setAttribute("lang","es");
+  document.title=a.title+" — L’Atelier";
+  setTranslateUI("Traducir al inglés",
+    "Versión original en español. La traducción automática usa la traducción integrada de tu navegador, cuando está disponible.",
+    false);
+  if(typeof setAudioUI==="function") setAudioUI();
+}
+function translateWithBrowser(a){
+  if(!("Translator" in window)||typeof Translator.create!=="function")
+    return Promise.reject(new Error("unavailable"));
+  var opts={sourceLanguage:"es",targetLanguage:"en"};
+  var availability=(typeof Translator.availability==="function")?
+    Translator.availability(opts):Promise.resolve("available");
+  return availability.then(function(avail){
+    if(avail==="unavailable") throw new Error("unavailable");
+    return Translator.create({
+      sourceLanguage:"es",targetLanguage:"en",
+      monitor:function(m){
+        m.addEventListener("downloadprogress",function(e){
+          if(translateState.articleId!==a.id) return;
+          var pct=Math.round((e.loaded||0)*100);
+          setTranslateUI("Traduciendo…",
+            "Preparando la traducción integrada de tu navegador"+(pct?" ("+pct+" %)":"")+"… la primera vez puede tardar un poco.",
+            false);
+        });
+      }
+    });
+  }).then(function(translator){
+    var bodyTexts=a.body.map(function(par){
+      return par.indexOf("## ")===0?par.slice(3):par;
+    });
+    var segments=[a.title,a.dek].concat(currentSummaryEs,bodyTexts);
+    var out=[];
+    var chain=Promise.resolve();
+    segments.forEach(function(text){
+      chain=chain.then(function(){
+        return translator.translate(text).then(function(translated){
+          out.push(translated);
+        });
+      });
+    });
+    return chain.then(function(){
+      if(translator.destroy) translator.destroy();
+      var n=currentSummaryEs.length;
+      return {
+        title:out[0],dek:out[1],
+        summary:out.slice(2,2+n),
+        body:out.slice(2+n)
+      };
+    }).catch(function(err){
+      if(translator.destroy) translator.destroy();
+      throw err;
+    });
+  });
+}
+document.getElementById("translateBtn").addEventListener("click",function(){
+  var a=byId[currentId];
+  if(!a||translateState.busy) return;
+  stopAudio();
+  if(translateState.mode==="en"){ restoreSpanish(a); return; }
+  if(translateState.mode==="en-summary"){
+    var box=document.getElementById("enSummary");
+    if(box) box.hidden=true;
+    translateState.mode="es";
+    setTranslateUI("Traducir al inglés",
+      "Traducción automática con la traducción integrada de tu navegador, cuando está disponible.",
+      false);
+    return;
+  }
+  if(translateState.english&&translateState.articleId===a.id){
+    applyEnglish(a,translateState.english); return;
+  }
+  translateState.busy=true;
+  translateState.articleId=a.id;
+  setTranslateUI("Traduciendo…",
+    "Traduciendo con la traducción integrada de tu navegador…",
+    false);
+  /* Si la traducción integrada se queda preparando el idioma
+     (descarga lenta o bloqueada), no dejamos el botón colgado:
+     a los 30 segundos mostramos la versión resumida en inglés. */
+  var timedOut=new Promise(function(resolve,reject){
+    setTimeout(function(){ reject(new Error("timeout")); },30000);
+  });
+  Promise.race([translateWithBrowser(a),timedOut]).then(function(en){
+    translateState.busy=false;
+    if(currentId!==a.id) return;
+    applyEnglish(a,en);
+  }).catch(function(err){
+    translateState.busy=false;
+    if(currentId!==a.id) return;
+    showEnglishSummary(a);
+    if(err&&err.message==="timeout"){
+      var status=document.getElementById("translateStatus");
+      if(status) status.textContent=
+        "La traducción integrada de tu navegador tardó demasiado en prepararse, así que mostramos una versión resumida en inglés con los nombres y fechas clave. Para el texto completo en inglés, usa la opción «Traducir» de tu navegador o inténtalo de nuevo en Chrome.";
+    }
+  });
+});
+renderForYou();
+
 var categoryView=document.getElementById("categoryView");
 var archiveView=document.getElementById("archiveView");
 var savedView=document.getElementById("savedView");
@@ -2742,6 +3285,7 @@ function fadeIn(el){ /* sin animaciones: la vista aparece al instante */ }
 function showHome(){
   stopAudio(); hideAllViews(); homeView.hidden=false; currentId=null;
   document.title=HOME_TITLE; fadeIn(homeView);
+  renderForYou();
 }
 /* Fecha real del artículo, leída de su firma («Por … · 12 de diciembre
    de 2026»), para ordenar lo reciente primero. */
@@ -2975,7 +3519,7 @@ window.addEventListener("hashchange",router);
 function closeOverlay(el){ el.classList.remove("open"); }
 
 /* ===== Escuchar el artículo: voz del navegador en español ===== */
-var audioState={chunks:[],index:0,playing:false,paused:false,articleId:null,fastEnds:0,chunkStart:0};
+var audioState={chunks:[],index:0,playing:false,paused:false,articleId:null,fastEnds:0,chunkStart:0,lang:"es"};
 function audioChunks(a){
   var paras=[a.title+".",a.dek].concat(a.body.map(function(p){return p.replace(/^## /,"");}));
   var chunks=[];
@@ -2994,6 +3538,11 @@ function spanishVoice(){
   var voices=window.speechSynthesis?speechSynthesis.getVoices():[];
   return voices.filter(function(v){return /^es[-_]/i.test(v.lang);})
     .sort(function(a,b){ return (/es[-_]MX/i.test(b.lang)?1:0)-(/es[-_]MX/i.test(a.lang)?1:0); })[0]||null;
+}
+function englishVoice(){
+  var voices=window.speechSynthesis?speechSynthesis.getVoices():[];
+  return voices.filter(function(v){return /^en[-_]/i.test(v.lang);})
+    .sort(function(a,b){ return (/en[-_]US/i.test(b.lang)?1:0)-(/en[-_]US/i.test(a.lang)?1:0); })[0]||null;
 }
 function setAudioUI(){
   var btn=document.getElementById("audioBtn");
@@ -3015,10 +3564,12 @@ function setAudioUI(){
     status.textContent="Lectura en pausa";
     stop.hidden=false;
   }else{
+    var inEnglish=(typeof translateState!=="undefined"&&translateState&&
+      translateState.mode==="en");
     icon.innerHTML='<path d="M7 4.5v15l13-7.5z"/>';
-    btn.setAttribute("aria-label","Escuchar el artículo");
-    label.textContent="Escuchar el artículo";
-    status.textContent="Lectura en voz alta en español";
+    btn.setAttribute("aria-label",inEnglish?"Listen to the article":"Escuchar el artículo");
+    label.textContent=inEnglish?"Listen to the article":"Escuchar el artículo";
+    status.textContent=inEnglish?"Read aloud in English":"Lectura en voz alta en español";
     stop.hidden=true;
     document.getElementById("audioProgress").style.width="0%";
     document.querySelectorAll("#readerBody p.speaking").forEach(function(el){el.classList.remove("speaking");});
@@ -3042,8 +3593,9 @@ function speakNext(){
     Math.round(audioState.index/audioState.chunks.length*100)+"%";
   audioState.chunkStart=Date.now();
   var u=new SpeechSynthesisUtterance(chunk.text);
-  u.lang="es-MX"; u.rate=0.97; u.pitch=1;
-  var v=spanishVoice(); if(v){ u.voice=v; u.lang=v.lang; }
+  u.lang=(audioState.lang==="en")?"en-US":"es-MX"; u.rate=0.97; u.pitch=1;
+  var v=(audioState.lang==="en")?englishVoice():spanishVoice();
+  if(v){ u.voice=v; u.lang=v.lang; }
   u.onend=function(){
     if(!audioState.playing||audioState.paused) return;
     if(Date.now()-audioState.chunkStart<250&&chunk.text.length>40){
@@ -3081,7 +3633,13 @@ document.getElementById("audioBtn").addEventListener("click",function(){
     return;
   }
   speechSynthesis.cancel();
-  audioState.chunks=audioChunks(a); audioState.index=0; audioState.fastEnds=0;
+  var inEnglish=(typeof translateState!=="undefined"&&translateState&&
+    translateState.mode==="en"&&translateState.english);
+  audioState.lang=inEnglish?"en":"es";
+  audioState.chunks=audioChunks(inEnglish?
+    {title:translateState.english.title,dek:translateState.english.dek,
+     body:translateState.english.body}:a);
+  audioState.index=0; audioState.fastEnds=0;
   audioState.playing=true; audioState.paused=false; audioState.articleId=currentId;
   setAudioUI(); speakNext();
 });
@@ -3095,6 +3653,7 @@ function updateSaveBtn(){
   document.getElementById("saveBtnText").textContent=isSaved?"Historia guardada":"Guardar esta historia";
   var n=SavedStore.count();
   document.getElementById("savedCount").textContent=n?(n+(n===1?" historia guardada":" historias guardadas")):"";
+  renderForYou();
 }
 var saveBusy=false;
 document.getElementById("saveBtn").addEventListener("click",function(){
@@ -4470,6 +5029,7 @@ function savedSyncDone(status,items){
     "Tus historias guardadas están en tu cuenta, en el servidor ("+
     items.length+").";
   updateSaveBtn(); updateAccountHeader();
+  renderForYou();
   if(!savedView.hidden) renderSaved(true);
 }
 /* Petición de historias al servidor. Si responde que la sesión no
