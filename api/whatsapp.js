@@ -640,7 +640,7 @@ async function savedFlow(from, rawText) {
   const wantsSave = (/\b(guardar|guarda|guardame|guardala|guardalo|guardalas|guardalos)\b/.test(text) ||
     /\b(agrega|agregame|anade|suma)\b/.test(text)) && !text.includes('guardadas');
   const wantsList = text.includes('guardadas') && !/\b(eliminar|borrar|quita|resum)/.test(text);
-  const wantsDelete = /\b(eliminar|borrar|quita|quitar)\b/.test(text) && (text.includes('guardad') || text.includes('historia'));
+  const wantsDelete = /\b(eliminar|elimina|eliminame|borrar|borra|borrame|quita|quitar|quitame|quitamela|saca|sacame|remueve|remover)\b/.test(text);
   const wantsSummary = /\b(resume|resumir|resumen)\b/.test(text) && text.includes('guardad');
   if (!wantsSave && !wantsList && !wantsDelete && !wantsSummary && !emailMatch) return null;
   if (!supabaseConfig()) return null;
@@ -690,9 +690,27 @@ async function savedFlow(from, rawText) {
       return 'Aún no tiene historias guardadas. Cuando le resuma una que le guste, escriba *guárdala*.';
     }
     if (wantsDelete) {
-      const article = findArticle(rawText) || saved[0];
+      const article = findArticle(rawText) ||
+        saved.find((a) => link && a.id === link.last_article) || saved[0];
       await dbRequest('DELETE',
         `whatsapp_saved_stories?phone=eq.${encodeURIComponent(from)}&article_slug=eq.${encodeURIComponent(article.id)}`);
+      // También se quita de la cuenta del sitio, para que desaparezca ahí.
+      if (link && link.email && supabaseConfig()) {
+        try {
+          const cfg = supabaseConfig();
+          const res = await fetch(`${cfg.url}/auth/v1/admin/users?per_page=200`, {
+            headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const user = (data.users || []).find((u) => (u.email || '').toLowerCase() === link.email);
+            if (user) {
+              await dbRequest('DELETE',
+                `saved_stories?user_id=eq.${user.id}&article_slug=eq.${encodeURIComponent(article.id)}`);
+            }
+          }
+        } catch { /* ya se quitó de WhatsApp */ }
+      }
       return `Historia eliminada de su cuenta:\n\n«${article.title}»`;
     }
     if (wantsSummary) {
