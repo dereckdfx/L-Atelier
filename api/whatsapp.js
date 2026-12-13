@@ -171,6 +171,10 @@ const SYSTEM_PROMPT =
   'personales, política, salud, o cualquier asunto ajeno), no lo responda aunque sepa ' +
   'la respuesta: diga con cortesía que este canal es solo para L’Atelier y ofrezca ' +
   'ayudar con la revista. Lo mismo aplica a audios e imágenes ajenos a ese mundo. ' +
+  'Si le gusta una historia que resumió, puede guardarla en su cuenta desde este ' +
+  'chat escribiendo «guárdala»; también puede pedir «mis historias guardadas», ' +
+  'resumir una guardada o eliminarla. Eso lo hace el sistema, pidiendo solo su ' +
+  'correo, nunca su contraseña. ' +
   'La suscripción se contrata en este mismo chat mediante un proceso guiado del ' +
   'sistema (correo y confirmación); usted nunca debe afirmar que alguien ya quedó ' +
   'suscrito ni pedir datos de pago. Si le mandan una imagen, descríbala solo en lo ' +
@@ -502,6 +506,125 @@ async function subscriptionFlow(from, rawText) {
   return null;
 }
 
+// --- Historias guardadas desde WhatsApp, ligadas al correo ---
+// Sin contraseña: la identidad es el número de WhatsApp y el correo
+// que la persona registra. Todo vive en la base de datos del servidor.
+function findArticle(rawText) {
+  const query = keywords(rawText).filter((w) => !['guardar', 'guarda', 'guardada', 'guardadas', 'historia', 'historias', 'eliminar', 'borrar', 'resumen', 'resume', 'resumir', 'cuenta', 'correo'].includes(w));
+  if (!query.length) return null;
+  let best = null;
+  let bestScore = 0;
+  for (const a of ARTICLES) {
+    const title = normalize(a.title);
+    let score = 0;
+    for (const w of query) if (title.includes(w)) score += 5;
+    if (score > bestScore) { bestScore = score; best = a; }
+  }
+  return bestScore >= 5 ? best : null;
+}
+
+async function getLink(from) {
+  const rows = await dbRequest('GET', `whatsapp_links?phone=eq.${encodeURIComponent(from)}&select=*`);
+  return rows && rows[0];
+}
+
+async function upsertLink(from, fields) {
+  const existing = await getLink(from);
+  if (existing) {
+    await dbRequest('PATCH', `whatsapp_links?phone=eq.${encodeURIComponent(from)}`, {
+      ...fields, updated_at: new Date().toISOString(),
+    });
+  } else {
+    await dbRequest('POST', 'whatsapp_links', { phone: from, ...fields });
+  }
+}
+
+async function saveStory(from, email, article) {
+  await dbRequest('POST', 'whatsapp_saved_stories?on_conflict=phone,article_slug', {
+    phone: from, email: email || null, article_slug: article.id,
+  });
+  // Si el correo tiene cuenta en la revista, también va a su cuenta.
+  if (email && supabaseConfig()) {
+    try {
+      const cfg = supabaseConfig();
+      const res = await fetch(`${cfg.url}/auth/v1/admin/users?per_page=200`, {
+        headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const user = (data.users || []).find((u) => (u.email || '').toLowerCase() === email);
+        if (user) {
+          await dbRequest('POST', 'saved_stories?on_conflict=user_id,article_slug', {
+            user_id: user.id, article_slug: article.id,
+          });
+        }
+      }
+    } catch { /* la copia en WhatsApp ya quedó guardada */ }
+  }
+}
+
+async function savedFlow(from, rawText) {
+  const text = normalize(rawText);
+  const emailMatch = String(rawText || '').match(/[^\s@]+@[^\s@]+\.[^\s@]{2,}/);
+  const wantsSave = /\b(guardar|guarda|guardame|guardala|guardalo)\b/.test(text) && !text.includes('guardadas');
+  const wantsList = text.includes('guardadas') && !/\b(eliminar|borrar|quita|resum)/.test(text);
+  const wantsDelete = /\b(eliminar|borrar|quita|quitar)\b/.test(text) && (text.includes('guardad') || text.includes('historia'));
+  const wantsSummary = /\b(resume|resumir|resumen)\b/.test(text) && text.includes('guardad');
+  if (!wantsSave && !wantsList && !wantsDelete && !wantsSummary && !emailMatch) return null;
+  if (!supabaseConfig()) return null;
+  const link = await getLink(from);
+
+  // Correo para ligar la cuenta y completar un guardado pendiente.
+  if (emailMatch && link && link.pending_article && !link.email) {
+    const email = emailMatch[0].toLowerCase();
+    const article = ARTICLES.find((a) => a.id === link.pending_article);
+    await upsertLink(from, { email, pending_article: null });
+    if (article) {
+      await saveStory(from, email, article);
+      return `Historia guardada en su cuenta, ${email}:\n\n«${article.title}»\n${SITE_URL}/article/${article.id}\n\nEscriba *mis historias guardadas* para verlas.`;
+    }
+    return 'Correo registrado. Ya puede guardar historias desde este chat.';
+  }
+  if (emailMatch && !wantsSave && !wantsList) return null; // puede ser suscripción
+
+  if (wantsSave) {
+    const article = findArticle(rawText) || (link && link.last_article
+      ? ARTICLES.find((a) => a.id === link.last_article) : null);
+    if (!article) {
+      return '¿Qué historia desea guardar? Dígame el título o pídame primero un resumen y luego escriba *guárdala*.';
+    }
+    if (!link || !link.email) {
+      await upsertLink(from, { pending_article: article.id });
+      return `Para guardar «${article.title}» en su cuenta, escríbame su correo electrónico.\n\nNo necesito su contraseña.`;
+    }
+    await saveStory(from, link.email, article);
+    return `Historia guardada en su cuenta:\n\n«${article.title}»\n${SITE_URL}/article/${article.id}`;
+  }
+
+  if (wantsList || wantsDelete || wantsSummary) {
+    const rows = await dbRequest('GET',
+      `whatsapp_saved_stories?phone=eq.${encodeURIComponent(from)}&select=*&order=created_at.desc`);
+    const saved = (rows || []).map((r) => ARTICLES.find((a) => a.id === r.article_slug)).filter(Boolean);
+    if (!saved.length) {
+      return 'Aún no tiene historias guardadas. Cuando le resuma una que le guste, escriba *guárdala*.';
+    }
+    if (wantsDelete) {
+      const article = findArticle(rawText) || saved[0];
+      await dbRequest('DELETE',
+        `whatsapp_saved_stories?phone=eq.${encodeURIComponent(from)}&article_slug=eq.${encodeURIComponent(article.id)}`);
+      return `Historia eliminada de su cuenta:\n\n«${article.title}»`;
+    }
+    if (wantsSummary) {
+      const article = findArticle(rawText) || saved[0];
+      const points = (article.body || []).slice(0, 3).map((p) => p.slice(0, 220)).join('\n\n');
+      return `Resumen de «${article.title}»:\n\n${article.dek}\n\n${points}\n\n${SITE_URL}/article/${article.id}`;
+    }
+    const list = saved.slice(0, 10).map((a, i) => `${i + 1}. «${a.title}»\n${SITE_URL}/article/${a.id}`).join('\n\n');
+    return `Sus historias guardadas${link && link.email ? ` (${link.email})` : ''}:\n\n${list}\n\nPuede pedirme *resume mi historia guardada* o *eliminar* una por su título.`;
+  }
+  return null;
+}
+
 function extractMessages(payload) {
   const messages = [];
   const entries = Array.isArray(payload && payload.entry) ? payload.entry : [];
@@ -618,9 +741,15 @@ async function handler(req, res) {
       }
     }
     const reply =
+      (imageDataUrl ? null : await savedFlow(message.from, text)) ||
       (imageDataUrl ? null : await subscriptionFlow(message.from, text)) ||
       (await aiReply(message.from, text, imageDataUrl)) ||
       replyFor(text);
+    // Recuerda la última historia mencionada, para poder guardarla.
+    const mentioned = reply.match(/\/article\/([a-z0-9-]+)/);
+    if (mentioned && supabaseConfig()) {
+      await upsertLink(message.from, { last_article: mentioned[1] }).catch(() => {});
+    }
     // Pausa breve y proporcional, para que se vea natural.
     await sleep(Math.min(3500, 700 + reply.length * 6));
     await sendWhatsAppText(message.from, reply);
