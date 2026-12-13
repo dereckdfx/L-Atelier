@@ -404,7 +404,6 @@ async function dbRequest(method, path, body) {
       method,
       headers: {
         apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },
