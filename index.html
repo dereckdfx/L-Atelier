@@ -886,11 +886,22 @@ body.account-mode{padding-bottom:0}
 .mfa-block input{width:100%;height:48px;border:1px solid var(--fg);background:var(--bg);color:var(--ink);font-family:inherit;font-size:1rem;letter-spacing:.35em;text-align:center;padding:0 14px;border-radius:0;margin-bottom:14px}
 .mfa-block input:focus{outline:2px solid var(--fg);outline-offset:2px}
 .mfa-actions{display:flex;flex-wrap:wrap;gap:12px}
-.mfa-notice{border:1px solid var(--fg);padding:14px 16px;margin:0 0 16px}
+.mfa-notice{background:var(--fg);color:var(--bg);border:2px solid var(--fg);padding:18px;margin:0 0 16px}
 .mfa-notice[hidden]{display:none}
-.mfa-notice strong{display:block;font-size:.92rem;margin-bottom:4px}
-.mfa-notice p{margin:0 0 10px}
-.mfa-notice button{background:none;border:0;padding:6px 0;color:var(--fg);font-size:.86rem;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.mfa-notice strong{display:block;font-size:1.02rem;line-height:1.35;margin-bottom:6px}
+.mfa-block .mfa-notice p{color:var(--bg);opacity:.94;margin:0 0 14px}
+.mfa-notice button{background:var(--bg);color:var(--fg);border:1px solid var(--bg);padding:12px 18px;min-height:44px;font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.mfa-notice button:hover{opacity:.82}
+.signout-confirm{border:2px solid var(--fg);padding:16px;margin:16px 0 0;text-align:left}
+.signout-confirm[hidden]{display:none}
+.signout-confirm strong{display:block;font-size:.98rem;margin-bottom:6px}
+.signout-confirm p{color:var(--muted);font-size:.88rem;line-height:1.6;margin:0 0 14px}
+.idle-warning{position:fixed;left:16px;right:16px;bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:200;background:var(--fg);color:var(--bg);border:2px solid var(--fg);padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.idle-warning[hidden]{display:none}
+.idle-warning p{margin:0;font-size:.92rem;line-height:1.5;max-width:420px}
+.idle-warning button{background:var(--bg);color:var(--fg);border:1px solid var(--bg);padding:12px 18px;min-height:44px;font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;flex:none}
+.idle-warning button:hover{opacity:.82}
+@media (min-width:700px){.idle-warning{left:auto;max-width:540px}}
 .account-session .session-note{font-size:.84rem;margin:16px 0 0}
 .password-help{color:var(--muted);font-size:.82rem;line-height:1.55;margin:-6px 0 16px}
 .hp-field{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
@@ -1252,13 +1263,21 @@ body.account-mode{padding-bottom:0}
         <button class="btn ghost" id="signOutBtn" type="button">Cerrar sesión</button>
         <button class="btn ghost" id="signOutAllBtn" type="button">Cerrar sesión en todos los dispositivos</button>
       </div>
-      <p class="session-note">Tu sesión se guarda en una cookie protegida del servidor, no en este navegador. Si pierdes un dispositivo, cierra la sesión en todos.</p>
+      <div class="signout-confirm" id="signOutAllConfirmBox" hidden role="alertdialog" aria-labelledby="signOutAllConfirmTitle" aria-describedby="signOutAllConfirmText">
+        <strong id="signOutAllConfirmTitle">¿Cerrar sesión en todos los dispositivos?</strong>
+        <p id="signOutAllConfirmText">Se cerrará tu sesión aquí y en cada teléfono o computadora donde hayas entrado. Tendrás que iniciar sesión de nuevo en cada uno. Tus historias guardadas no se borran: siguen en tu cuenta, en el servidor.</p>
+        <div class="mfa-actions">
+          <button class="btn" id="signOutAllConfirmBtn" type="button">Sí, cerrar en todos</button>
+          <button class="btn ghost" id="signOutAllCancelBtn" type="button">Cancelar</button>
+        </div>
+      </div>
+      <p class="session-note">Seguridad reforzada: tu sesión vive en una cookie protegida del servidor, no en este navegador, y se cierra sola tras 30 minutos sin actividad. Si pierdes un dispositivo, cierra la sesión en todos los dispositivos.</p>
       <div class="mfa-block" id="mfaBlock" hidden>
         <h2>Verificación en dos pasos</h2>
-        <div class="mfa-notice" id="mfaNotice" hidden role="note">
-          <strong>Tu cuenta aún no tiene verificación en dos pasos.</strong>
-          <p>Activa Google Authenticator (u otra app autenticadora): aunque alguien consiga tu contraseña o tu enlace de acceso, sin el código de tu teléfono no podrá entrar.</p>
-          <button type="button" id="mfaNoticeBtn">Activar ahora</button>
+        <div class="mfa-notice" id="mfaNotice" hidden role="alert">
+          <strong id="mfaNoticeTitle">Protege tu cuenta ahora: activa Google Authenticator.</strong>
+          <p id="mfaNoticeText">Tu cuenta aún no tiene verificación en dos pasos. Sin ella, quien consiga tu contraseña o tu enlace de acceso podría entrar como tú. Con Google Authenticator (u otra app autenticadora) además necesitará el código de 6 dígitos de tu teléfono, que cambia cada 30 segundos. Actívala ahora: toma menos de un minuto.</p>
+          <button type="button" id="mfaNoticeBtn">Activar Google Authenticator ahora</button>
         </div>
         <p id="mfaStatus">Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.</p>
         <div id="mfaEnrollArea" hidden>
@@ -1274,14 +1293,6 @@ body.account-mode{padding-bottom:0}
         <div class="mfa-actions" id="mfaMainActions">
           <button class="btn ghost" id="mfaEnrollBtn" type="button">Activar verificación en dos pasos</button>
           <button class="btn ghost" id="mfaDisableBtn" type="button" hidden>Desactivar</button>
-        </div>
-      </div>
-      <div class="mfa-block" id="passkeyBlock" hidden>
-        <h2>Llave de acceso</h2>
-        <p id="passkeyStatus" aria-live="polite">Entra con tu huella, tu rostro o el PIN de este dispositivo, sin contraseña. La llave vive en tu dispositivo, no se puede copiar ni robar, y solo el servidor puede validarla.</p>
-        <div class="mfa-actions">
-          <button class="btn ghost" id="passkeyRegisterBtn" type="button">Crear llave de acceso en este dispositivo</button>
-          <button class="btn ghost" id="passkeyRemoveBtn" type="button" hidden>Quitar mis llaves de acceso</button>
         </div>
       </div>
     </div>
@@ -1338,11 +1349,6 @@ body.account-mode{padding-bottom:0}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
         Google</button>
     </div>
-    <div class="oauth-grid" id="passkeyLoginWrap" hidden style="margin-top:10px">
-      <button class="oauth-btn" type="button" id="passkeyLoginBtn" aria-label="Entrar con llave de acceso">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3"/><path d="M16.5 6.5 19.5 9.5"/><path d="M13.8 9.2l2.4 2.4"/></svg>
-        Entrar con llave de acceso</button>
-    </div>
 
     <div class="account-cookies">
       <button type="button" id="cookiePrefsBtn" aria-expanded="false" aria-controls="cookiePrefsText">Administrar preferencias de cookies</button>
@@ -1352,6 +1358,11 @@ body.account-mode{padding-bottom:0}
   </div>
  </div>
 </section>
+
+<div class="idle-warning" id="idleWarning" hidden role="alert">
+  <p><strong>Tu sesión se cerrará pronto.</strong><br>Por seguridad, cerraremos tu sesión en <span id="idleWarningSecs">2 minutos</span> si no hay actividad.</p>
+  <button type="button" id="idleStayBtn">Seguir en mi sesión</button>
+</div>
 
 <!-- Página legal: Convenio del Usuario, ruta #/convenio -->
 <section class="legal-view" id="legalView" hidden aria-labelledby="legalTitle">
@@ -3337,42 +3348,69 @@ function observeReveals(scope){}
 /* ===== Cuenta e inicio de sesión ===== */
 var accountView=document.getElementById("accountView");
 var supabaseClient=null, supabaseUser=null, accountPasswordMode=false;
-/* Cierre de sesión por inactividad dentro de esta visita: si
-   pasan 7 días sin actividad con la pestaña abierta, la sesión se
-   cierra sola. La última actividad vive solo en memoria: nada se
-   guarda en el navegador, y el vencimiento real de la sesión lo
-   impone la cookie protegida del servidor. */
-var SESSION_IDLE_LIMIT=7*24*60*60*1000;
+/* Sesión corta con cierre por inactividad: si pasan 30 minutos
+   sin actividad real (tocar, escribir o desplazarse) con la
+   pestaña abierta, la sesión se cierra sola; 2 minutos antes se
+   avisa en pantalla para poder seguir. La última actividad vive
+   solo en memoria: nada se guarda en el navegador, y el
+   vencimiento real de la sesión lo impone la cookie protegida
+   del servidor. */
+var SESSION_IDLE_LIMIT=30*60*1000;
+var SESSION_IDLE_WARN=2*60*1000;
 var lastActivityAt=0;
+function hideIdleWarning(){
+  var el=document.getElementById("idleWarning");
+  if(el) el.hidden=true;
+}
 function touchSessionActivity(force){
   if(!supabaseUser&&!force) return;
   var now=Date.now();
-  if(!force&&now-lastActivityAt<60000) return;
+  if(!force&&now-lastActivityAt<5000) return;
   lastActivityAt=now;
+  hideIdleWarning();
 }
-function clearSessionActivity(){ lastActivityAt=0; }
+function clearSessionActivity(){ lastActivityAt=0; hideIdleWarning(); }
+function updateIdleWarning(){
+  var el=document.getElementById("idleWarning");
+  if(!el) return;
+  if(!supabaseUser||!lastActivityAt){ el.hidden=true; return; }
+  var remaining=SESSION_IDLE_LIMIT-(Date.now()-lastActivityAt);
+  if(remaining<=0||remaining>SESSION_IDLE_WARN){ el.hidden=true; return; }
+  var secs=Math.ceil(remaining/1000);
+  var label=document.getElementById("idleWarningSecs");
+  if(label) label.textContent=secs>=60?
+    (Math.ceil(secs/60)+(Math.ceil(secs/60)===1?" minuto":" minutos")):
+    (secs+(secs===1?" segundo":" segundos"));
+  el.hidden=false;
+}
 function sessionIdleExpired(){
   if(!lastActivityAt){ touchSessionActivity(true); return false; }
   return Date.now()-lastActivityAt>SESSION_IDLE_LIMIT;
 }
 function enforceSessionInactivity(){
-  if(!supabaseClient||!supabaseUser) return false;
-  if(!sessionIdleExpired()) return false;
+  if(!supabaseUser) return false;
+  if(!sessionIdleExpired()){ updateIdleWarning(); return false; }
+  hideIdleWarning();
+  var confirmBox=document.getElementById("signOutAllConfirmBox");
+  if(confirmBox) confirmBox.hidden=true;
   var client=supabaseClient;
   supabaseUser=null; mfaChallenge.pending=false; mfaChallenge.factorId=null;
   serverSession.disabled=true; serverSession.userOnly=false;
   clearSavedMemory();
   deleteServerSession();
   clearSessionActivity();
-  client.auth.signOut({scope:"local"}).then(function(){
+  var finishIdle=function(){
     resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
-    accountFeedback("Tu sesión se cerró por inactividad. Vuelve a iniciar sesión cuando quieras.");
-  },function(){
-    renderAccountSession(); updateSaveBtn();
-  });
+    accountFeedback("Tu sesión se cerró por seguridad tras 30 minutos sin actividad. Vuelve a iniciar sesión cuando quieras.");
+  };
+  if(client) client.auth.signOut({scope:"local"}).then(finishIdle,finishIdle);
+  else finishIdle();
   return true;
 }
+document.getElementById("idleStayBtn").addEventListener("click",function(){
+  touchSessionActivity(true);
+});
 var mfaChallenge={pending:false,factorId:null,fails:0,busy:false,focusPending:false};
 function supabaseConfig(){
   var c=window.LATELIER_SUPABASE||{};
@@ -3431,8 +3469,8 @@ function purgeLocalAuthTokens(){
 /* ===== Servidor propio (/api/...) =====
    En el sitio publicado, las funciones de servidor hacen el trabajo
    sensible: /api/auth (enlace mágico, contraseña, registro y cierre
-   de sesión), /api/stories (historias guardadas), /api/passkey
-   (llaves de acceso) y /api/session (cookie protegida). El navegador
+   de sesión), /api/stories (historias guardadas) y /api/session
+   (cookie protegida). El navegador
    solo envía la petición por el mismo origen y muestra el resultado;
    ningún secreto vive en esta página. Si una ruta no existe (por
    ejemplo en el entorno del Space, donde responde HTML o 404), el
@@ -3742,13 +3780,12 @@ function renderAccountSession(){
   var challenge=document.getElementById("mfaChallengeBlock");
   var divider=document.querySelector(".account-divider");
   var oauthGrid=document.querySelector(".oauth-grid");
-  var passkeyWrap=document.getElementById("passkeyLoginWrap");
   if(supabaseUser&&mfaChallenge.pending){
     box.hidden=true; form.hidden=true;
     if(challenge) challenge.hidden=false;
     if(divider) divider.hidden=true;
     if(oauthGrid) oauthGrid.hidden=true;
-    if(passkeyWrap) passkeyWrap.hidden=true;
+    resetSignOutAllConfirm();
     if(mfaChallenge.focusPending){
       mfaChallenge.focusPending=false;
       var input=document.getElementById("mfaChallengeInput");
@@ -3759,25 +3796,18 @@ function renderAccountSession(){
     box.hidden=false; form.hidden=true;
     if(divider) divider.hidden=true;
     if(oauthGrid) oauthGrid.hidden=true;
-    if(passkeyWrap) passkeyWrap.hidden=true;
     document.getElementById("accountEmail").textContent=supabaseUser.email||"Tu cuenta";
     document.getElementById("accountSubmit").disabled=true;
     refreshMfaState(false);
-    refreshPasskeyState();
   }else{
     resetMfaUI();
-    resetPasskeyUI();
+    resetSignOutAllConfirm();
     if(challenge) challenge.hidden=true;
     box.hidden=true; form.hidden=false;
     if(divider) divider.hidden=false;
     if(oauthGrid) oauthGrid.hidden=false;
-    if(passkeyWrap) passkeyWrap.hidden=!passkeySupported();
-    if(typeof prefetchPasskeyLoginOptions==="function")
-      prefetchPasskeyLoginOptions();
     var locked=Date.now()<loginGuard.lockedUntil;
     document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=locked; });
-    var passkeyBtn=document.getElementById("passkeyLoginBtn");
-    if(passkeyBtn) passkeyBtn.disabled=locked;
     document.getElementById("accountSubmit").disabled=
       locked||(!accountPasswordMode&&magicCooldownRemaining()>0);
     updateSendCooldownUI();
@@ -3855,8 +3885,8 @@ function captchaOk(){
 }
 function setLoginControlsDisabled(disabled){
   ["accountSubmit","accountSignUp","accountPasswordToggle","accountCaptchaRefresh",
-   "accountEmailInput","accountPasswordInput","accountCaptchaInput",
-   "passkeyLoginBtn"].forEach(function(id){
+   "accountEmailInput","accountPasswordInput","accountCaptchaInput"]
+  .forEach(function(id){
     var el=document.getElementById(id); if(el) el.disabled=disabled;
   });
   document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=disabled; });
@@ -4781,6 +4811,14 @@ function renderMfaState(){
   var notice=document.getElementById("mfaNotice");
   if(notice) notice.hidden=!(mfaState.loaded&&!mfaState.verifiedFactorId&&
     !mfaState.pendingFactorId&&!mfaState.loadError);
+  var noticeTitle=document.getElementById("mfaNoticeTitle");
+  if(noticeTitle) noticeTitle.textContent=
+    "Protege tu cuenta ahora: activa Google Authenticator.";
+  var noticeText=document.getElementById("mfaNoticeText");
+  if(noticeText) noticeText.textContent=
+    "Tu cuenta aún no tiene verificación en dos pasos. Sin ella, quien consiga tu contraseña o tu enlace de acceso podría entrar como tú. Con Google Authenticator (u otra app autenticadora) además necesitará el código de 6 dígitos de tu teléfono, que cambia cada 30 segundos. Actívala ahora: toma menos de un minuto.";
+  var noticeBtn=document.getElementById("mfaNoticeBtn");
+  if(noticeBtn) noticeBtn.textContent="Activar Google Authenticator ahora";
   if(mfaState.verifiedFactorId){
     setMfaStatus("Activada. Tu cuenta pide un código de tu app autenticadora además de tu acceso habitual.");
     enrollBtn.hidden=true;
@@ -4802,11 +4840,24 @@ function refreshMfaState(force){
   if(serverSession.userOnly){
     var block=document.getElementById("mfaBlock");
     if(block) block.hidden=false;
+    /* Con la sesión guardada en el servidor no se puede consultar
+       aquí si ya hay verificación: se avisa fuerte igual, con
+       texto condicional, y el botón lleva a volver a entrar para
+       activarla. */
     var notice=document.getElementById("mfaNotice");
-    if(notice) notice.hidden=true;
+    if(notice) notice.hidden=false;
+    var noticeTitle=document.getElementById("mfaNoticeTitle");
+    if(noticeTitle) noticeTitle.textContent=
+      "Refuerza tu cuenta con Google Authenticator.";
+    var noticeText=document.getElementById("mfaNoticeText");
+    if(noticeText) noticeText.textContent=
+      "Si aún no activaste la verificación en dos pasos, hazlo ahora: sin ella, quien consiga tu contraseña o tu enlace de acceso podría entrar como tú. Con Google Authenticator además necesitará el código de 6 dígitos de tu teléfono. Cierra sesión, vuelve a entrar y actívala desde aquí en menos de un minuto.";
+    var noticeBtn=document.getElementById("mfaNoticeBtn");
+    if(noticeBtn) noticeBtn.textContent=
+      "Cerrar sesión y volver a entrar para activarla";
     document.getElementById("mfaEnrollBtn").hidden=true;
     document.getElementById("mfaDisableBtn").hidden=true;
-    setMfaStatus("Tu sesión está guardada de forma protegida en el servidor. Para activar o cambiar la verificación en dos pasos, cierra sesión y vuelve a entrar.");
+    setMfaStatus("Tu sesión está guardada de forma protegida en el servidor y se cierra sola tras 30 minutos sin actividad.");
     return;
   }
   if(!force&&mfaState.loaded&&mfaState.userId===supabaseUser.id){ renderMfaState(); return; }
@@ -4842,6 +4893,7 @@ function cancelMfaEnroll(silent){
   if(!silent) setMfaStatus("Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.");
 }
 document.getElementById("mfaNoticeBtn").addEventListener("click",function(){
+  if(serverSession.userOnly){ performSignOut("local"); return; }
   document.getElementById("mfaEnrollBtn").click();
 });
 document.getElementById("mfaEnrollBtn").addEventListener("click",function(){
@@ -5098,695 +5150,21 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
     handleFailure(err);
   });
 });
-/* ===== Llave de acceso (passkey) =====
-   La llave vive en el dispositivo de la persona (huella, rostro o
-   PIN) y nunca sale de ahí: el navegador solo firma un reto que
-   manda el servidor (/api/passkey) y el servidor es el único que
-   puede validar esa firma y abrir la sesión. Nada de la llave se
-   guarda en esta página ni en el navegador. Si el dispositivo no
-   lo soporta, se explica en lenguaje simple y quedan el correo,
-   Google y la verificación en dos pasos. */
-var passkeyState={busy:false,registered:null,loadedFor:null,
-  confirmRemove:false,
-  /* Opciones del servidor preparadas antes del toque: Safari en
-     iPhone exige que crear/usar la llave nazca del gesto de la
-     persona, y si primero hay que esperar una petición al
-     servidor ese gesto se pierde y manda error de incompatibilidad.
-     Por eso se piden al abrir Mi cuenta y al tocar el botón la
-     llave se crea de inmediato, sin esperar red. Son de un solo
-     uso y caducan pronto; nunca se guardan en el navegador. */
-  regCache:null,regCacheAt:0,regCacheUser:null,regPrefetching:false,
-  regTimer:null,
-  loginCache:null,loginCacheAt:0,loginCacheEmail:null,
-  loginPrefetching:false,loginTimer:null};
-var PASSKEY_OPTIONS_TTL=240000;
-var PASSKEY_DEFAULT_STATUS=
-  "Entra con tu huella, tu rostro o el PIN de este dispositivo, "+
-  "sin contraseña. La llave vive en tu dispositivo, no se puede "+
-  "copiar ni robar, y solo el servidor puede validarla.";
-function passkeySupported(){
-  return !!(window.PublicKeyCredential&&navigator.credentials&&
-    navigator.credentials.create&&navigator.credentials.get&&
-    window.isSecureContext!==false);
-}
-function setPasskeyStatus(msg){
-  var el=document.getElementById("passkeyStatus");
-  if(el) el.textContent=msg;
-}
-function resetPasskeyUI(){
-  passkeyState.registered=null;
-  passkeyState.loadedFor=null;
-  passkeyState.confirmRemove=false;
-  passkeyState.regCache=null;
-  passkeyState.regCacheUser=null;
-  if(passkeyState.regTimer) clearTimeout(passkeyState.regTimer);
-  var block=document.getElementById("passkeyBlock");
-  if(block) block.hidden=true;
-}
-function renderPasskeyState(){
-  var block=document.getElementById("passkeyBlock");
-  var registerBtn=document.getElementById("passkeyRegisterBtn");
-  var removeBtn=document.getElementById("passkeyRemoveBtn");
-  if(!block||!registerBtn||!removeBtn) return;
-  block.hidden=false;
-  if(!passkeySupported()){
-    setPasskeyStatus(
-      "Este dispositivo o navegador no admite llaves de acceso. "+
-      "Tu cuenta sigue protegida con tu correo, Google y la "+
-      "verificación en dos pasos; si tienes un teléfono o una "+
-      "computadora más reciente, ahí sí podrás crear tu llave.");
-    registerBtn.hidden=true;
-    removeBtn.hidden=true;
-    return;
-  }
-  registerBtn.hidden=false;
-  registerBtn.disabled=passkeyState.busy;
-  registerBtn.textContent=passkeyState.registered?
-    "Crear otra llave en este dispositivo":
-    "Crear llave de acceso en este dispositivo";
-  removeBtn.hidden=!passkeyState.registered;
-  removeBtn.disabled=passkeyState.busy;
-  removeBtn.textContent=passkeyState.confirmRemove?
-    "¿Seguro? Toca de nuevo para quitarlas":
-    "Quitar mis llaves de acceso";
-  if(passkeyState.registered)
-    setPasskeyStatus(
-      "Ya tienes una llave de acceso activa: puedes entrar con tu "+
-      "huella, tu rostro o el PIN de tu dispositivo, sin "+
-      "contraseña. Solo el servidor puede validar tu llave.");
-}
-function refreshPasskeyState(){
-  if(!supabaseUser){ resetPasskeyUI(); return; }
-  /* Con sesión abierta, un reto de acceso preparado antes ya no
-     sirve: se descarta para no reutilizarlo al cerrar sesión. */
-  passkeyState.loginCache=null;
-  passkeyState.loginCacheEmail=null;
-  if(passkeyState.loginTimer) clearTimeout(passkeyState.loginTimer);
-  renderPasskeyState();
-  if(!passkeySupported()) return;
-  prefetchPasskeyRegisterOptions();
-  var userKey=supabaseUser.id||supabaseUser.email||"";
-  if(passkeyState.loadedFor===userKey) return;
-  passkeyState.loadedFor=userKey;
-  serverApi("/api/passkey","POST",{action:"status"},8000)
-    .then(function(res){
-      if(!supabaseUser) return;
-      if(res.ok&&res.data){
-        var d=res.data;
-        passkeyState.registered=!!(d.registered||
-          (typeof d.count==="number"&&d.count>0)||
-          (Array.isArray(d.passkeys)&&d.passkeys.length>0));
-        renderPasskeyState();
-      }
-      /* Si el servidor aún no responde aquí, queda el texto
-         general y el botón explica al tocarlo. */
-    }).catch(function(){});
-}
-/* ===== Normalización WebAuthn para Safari/iPhone =====
-   Lo que manda el servidor no se le pasa tal cual al navegador:
-   Safari rechaza como «no compatible» opciones que otros
-   navegadores aceptan (algoritmos que el iPhone no firma, llave
-   forzada a un accesorio externo, dominio con esquema o puerto,
-   transportes inventados, campos extra). Aquí se construye una
-   opción limpia y conocida: reto e ids convertidos de base64url
-   a ArrayBuffer, rp.id del dominio oficial en producción,
-   ES256 primero (el que firma el iPhone) y RS256 después, y
-   residentKey/userVerification en «preferred», nunca forzados. */
-function passkeyCauseError(cause){
-  var err=new Error(cause);
-  err.name="TypeError";
-  err.latPasskeyCause=cause;
-  return err;
-}
-function utf8ToBuffer(text){
-  text=String(text==null?"":text);
-  if(window.TextEncoder) return new TextEncoder().encode(text).buffer;
-  var encoded=unescape(encodeURIComponent(text));
-  var bytes=new Uint8Array(encoded.length);
-  for(var i=0;i<encoded.length;i++) bytes[i]=encoded.charCodeAt(i);
-  return bytes.buffer;
-}
-function b64urlToBuffer(value){
-  if(!value&&value!==0) throw passkeyCauseError("empty");
-  if(value instanceof ArrayBuffer) return value;
-  if(window.ArrayBuffer&&ArrayBuffer.isView&&ArrayBuffer.isView(value))
-    return value.buffer.slice(value.byteOffset,
-      value.byteOffset+value.byteLength);
-  if(Array.isArray(value)){
-    var arr=new Uint8Array(value.length);
-    for(var i=0;i<value.length;i++){
-      var n=Number(value[i]);
-      if(!isFinite(n)||n<0||n>255) throw passkeyCauseError("bytes");
-      arr[i]=n;
-    }
-    return arr.buffer;
-  }
-  if(typeof value==="object"){
-    if(Array.isArray(value.data)) return b64urlToBuffer(value.data);
-    throw passkeyCauseError("bytes");
-  }
-  var text=String(value).trim();
-  var comma=text.indexOf(",");
-  if(/^data:/i.test(text)&&comma!==-1) text=text.slice(comma+1);
-  text=text.replace(/\s+/g,"");
-  if(!text||/[^A-Za-z0-9\-_+/=]/.test(text))
-    throw passkeyCauseError("base64");
-  text=text.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/,"");
-  if(text.length%4===1) throw passkeyCauseError("base64");
-  while(text.length%4) text+="=";
-  var binary;
-  try{ binary=window.atob(text); }
-  catch(e){ throw passkeyCauseError("base64"); }
-  var bytes=new Uint8Array(binary.length);
-  for(var j=0;j<binary.length;j++) bytes[j]=binary.charCodeAt(j);
-  return bytes.buffer;
-}
-function bufferFromUserId(value){
-  if(typeof value==="number") return utf8ToBuffer(String(value));
-  if(typeof value==="string"){
-    var text=value.trim();
-    /* Un UUID o un correo sin codificar no es base64url: se manda
-       como texto, tal como lo espera el servidor al volver. */
-    if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-        .test(text)||/[^A-Za-z0-9\-_+/=]/.test(text))
-      return utf8ToBuffer(text);
-  }
-  return b64urlToBuffer(value);
-}
-function bufferToB64url(buffer){
-  if(!buffer) return null;
-  var bytes=new Uint8Array(buffer),binary="";
-  for(var i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
-  return window.btoa(binary).replace(/\+/g,"-").replace(/\//g,"_")
-    .replace(/=+$/,"");
-}
-var PASSKEY_TRANSPORTS=["usb","nfc","ble","internal","hybrid","cable",
-  "smart-card"];
-function decodeCredentialList(list){
-  if(!Array.isArray(list)) return undefined;
-  var out=[];
-  list.forEach(function(item){
-    try{
-      var raw=(typeof item==="string")?{id:item}:(item||{});
-      var id=b64urlToBuffer(raw.id);
-      if(!id||id.byteLength===0) return;
-      var entry={type:"public-key",id:id};
-      if(Array.isArray(raw.transports)){
-        var transports=raw.transports.filter(function(t){
-          return PASSKEY_TRANSPORTS.indexOf(String(t))!==-1;
-        });
-        if(transports.length) entry.transports=transports;
-      }
-      out.push(entry);
-    }catch(e){ /* una credencial ilegible no tumba todo el proceso */ }
-  });
-  return out.length?out:undefined;
-}
-function passkeyOptionsFrom(data){
-  if(typeof data==="string"){
-    try{ data=JSON.parse(data); }catch(e){ return null; }
-  }
-  if(!data||typeof data!=="object") return null;
-  var options=data,depth=0;
-  while(options&&typeof options==="object"&&!options.challenge&&
-      depth<3&&(options.options||options.publicKey)){
-    options=options.options||options.publicKey;
-    if(typeof options==="string"){
-      try{ options=JSON.parse(options); }catch(e){ return null; }
-    }
-    depth++;
-  }
-  if(options&&typeof options==="object"&&!options.challenge&&
-      data.challenge){
-    var merged={};
-    Object.keys(options).forEach(function(k){ merged[k]=options[k]; });
-    merged.challenge=data.challenge;
-    if(!merged.rpId&&(data.rpId||data.rp_id))
-      merged.rpId=data.rpId||data.rp_id;
-    options=merged;
-  }
-  return (options&&typeof options==="object")?options:null;
-}
-function normalizeRpId(raw){
-  var host=String(window.location.hostname||"").toLowerCase();
-  if(host==="l-atelier-kohl.vercel.app") return host;
-  var rp=String(raw||"").trim().toLowerCase()
-    .replace(/^https?:\/\//,"").split("/")[0].split(":")[0]
-    .replace(/\.$/,"");
-  if(rp&&host&&(host===rp||
-      host.slice(-(rp.length+1))==="."+rp)) return rp;
-  /* Si el servidor manda otro dominio, Safari lo rechaza: se usa
-     el dominio real desde el que se está abriendo la revista. */
-  if(host&&host!=="localhost"&&host.indexOf(".")!==-1&&
-      !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return host;
-  return undefined;
-}
-function normalizePasskeyTimeout(value){
-  var n=Number(value);
-  if(!isFinite(n)||n<=0) return 60000;
-  return Math.min(Math.max(n,30000),180000);
-}
-function normalizeChallenge(value){
-  var challenge;
-  try{ challenge=b64urlToBuffer(value); }
-  catch(e){ throw passkeyCauseError("challenge"); }
-  if(!challenge||challenge.byteLength<16)
-    throw passkeyCauseError("challenge");
-  return challenge;
-}
-function normalizeRegisterOptions(data){
-  var raw=passkeyOptionsFrom(data);
-  if(!raw||!raw.challenge||!raw.user) return null;
-  var userId;
-  try{ userId=bufferFromUserId(raw.user.id); }
-  catch(e){ throw passkeyCauseError("user-id"); }
-  if(!userId||userId.byteLength===0||userId.byteLength>64)
-    throw passkeyCauseError("user-id");
-  var fallbackName=(supabaseUser&&supabaseUser.email)||"L’Atelier";
-  var name=String(raw.user.name||"").trim()||fallbackName;
-  var displayName=String(raw.user.displayName||
-    raw.user.display_name||"").trim()||name;
-  /* ES256 primero: es el algoritmo que firma el iPhone con Face
-     ID/Touch ID. Si el servidor solo pidiera RS256 u otro, Safari
-     diría que la llave no es compatible. */
-  var algs=[-7,-257];
-  var rawParams=raw.pubKeyCredParams||raw.pub_key_cred_params||[];
-  if(Array.isArray(rawParams)) rawParams.forEach(function(p){
-    var alg=Number(p&&(typeof p==="object"?p.alg:p));
-    if(isFinite(alg)&&algs.indexOf(alg)===-1) algs.push(alg);
-  });
-  var rpRaw=raw.rp||{};
-  var rp={name:String(rpRaw.name||"L’Atelier")};
-  var rpId=normalizeRpId(rpRaw.id||raw.rpId||raw.rp_id);
-  if(rpId) rp.id=rpId;
-  var options={
-    challenge:normalizeChallenge(raw.challenge),
-    rp:rp,
-    user:{id:userId,name:name,displayName:displayName},
-    pubKeyCredParams:algs.map(function(alg){
-      return {type:"public-key",alg:alg};
-    }),
-    timeout:normalizePasskeyTimeout(raw.timeout),
-    attestation:"none",
-    authenticatorSelection:{
-      residentKey:"preferred",
-      requireResidentKey:false,
-      userVerification:"preferred"
-    }
-  };
-  var exclude=decodeCredentialList(raw.excludeCredentials||
-    raw.exclude_credentials);
-  if(exclude) options.excludeCredentials=exclude;
-  return options;
-}
-function normalizeLoginOptions(data){
-  var raw=passkeyOptionsFrom(data);
-  if(!raw||!raw.challenge) return null;
-  var options={
-    challenge:normalizeChallenge(raw.challenge),
-    timeout:normalizePasskeyTimeout(raw.timeout),
-    userVerification:"preferred"
-  };
-  var rpId=normalizeRpId(raw.rpId||raw.rp_id||
-    (raw.rp&&raw.rp.id));
-  if(rpId) options.rpId=rpId;
-  var allow=decodeCredentialList(raw.allowCredentials||
-    raw.allow_credentials);
-  if(allow) options.allowCredentials=allow;
-  return options;
-}
-function onAccountView(){
-  return /^#\/(cuenta|login)/.test(String(window.location.hash||""));
-}
-function schedulePasskeyRefresh(kind){
-  var key=(kind==="register")?"regTimer":"loginTimer";
-  if(passkeyState[key]) clearTimeout(passkeyState[key]);
-  passkeyState[key]=setTimeout(function(){
-    if(kind==="register"){
-      passkeyState.regCache=null;
-      prefetchPasskeyRegisterOptions();
-    }else{
-      passkeyState.loginCache=null;
-      prefetchPasskeyLoginOptions();
-    }
-  },PASSKEY_OPTIONS_TTL-15000);
-}
-function prefetchPasskeyRegisterOptions(){
-  if(typeof passkeyState==="undefined"||!passkeyState) return;
-  if(!supabaseUser||passkeyState.busy||passkeyState.regPrefetching)
-    return;
-  if(!passkeySupported()||!onAccountView()) return;
-  var userKey=supabaseUser.id||supabaseUser.email||"";
-  if(passkeyState.regCache&&passkeyState.regCacheUser===userKey&&
-      Date.now()-passkeyState.regCacheAt<PASSKEY_OPTIONS_TTL) return;
-  passkeyState.regPrefetching=true;
-  serverApi("/api/passkey","POST",{action:"register-options"},15000)
-    .then(function(res){
-      passkeyState.regPrefetching=false;
-      if(!res||!res.ok||!supabaseUser) return;
-      var options=normalizeRegisterOptions(res.data);
-      if(!options) return;
-      passkeyState.regCache=options;
-      passkeyState.regCacheAt=Date.now();
-      passkeyState.regCacheUser=userKey;
-      schedulePasskeyRefresh("register");
-    }).catch(function(){ passkeyState.regPrefetching=false; });
-}
-function takeCachedRegisterOptions(){
-  var userKey=supabaseUser?(supabaseUser.id||supabaseUser.email||""):"";
-  var fresh=passkeyState.regCache&&
-    passkeyState.regCacheUser===userKey&&
-    Date.now()-passkeyState.regCacheAt<PASSKEY_OPTIONS_TTL;
-  var options=fresh?passkeyState.regCache:null;
-  passkeyState.regCache=null;
-  passkeyState.regCacheUser=null;
-  if(passkeyState.regTimer) clearTimeout(passkeyState.regTimer);
-  return options;
-}
-function currentLoginEmail(){
-  var el=document.getElementById("accountEmailInput");
-  var email=el?cleanEmail(el.value):"";
-  return validEmail(email)?email:"";
-}
-function prefetchPasskeyLoginOptions(email){
-  if(typeof passkeyState==="undefined"||!passkeyState) return;
-  if(supabaseUser||passkeyState.busy||passkeyState.loginPrefetching)
-    return;
-  if(!passkeySupported()||!onAccountView()) return;
-  if(Date.now()<loginGuard.lockedUntil) return;
-  var wanted=(typeof email==="string")?email:currentLoginEmail();
-  if(passkeyState.loginCache&&
-      passkeyState.loginCacheEmail===wanted&&
-      Date.now()-passkeyState.loginCacheAt<PASSKEY_OPTIONS_TTL) return;
-  passkeyState.loginPrefetching=true;
-  var body={action:"login-options"};
-  if(wanted) body.email=wanted;
-  serverApi("/api/passkey","POST",body,15000)
-    .then(function(res){
-      passkeyState.loginPrefetching=false;
-      if(!res||!res.ok||supabaseUser) return;
-      var options=normalizeLoginOptions(res.data);
-      if(!options) return;
-      passkeyState.loginCache=options;
-      passkeyState.loginCacheAt=Date.now();
-      passkeyState.loginCacheEmail=wanted;
-      schedulePasskeyRefresh("login");
-    }).catch(function(){ passkeyState.loginPrefetching=false; });
-}
-function takeCachedLoginOptions(email){
-  var fresh=passkeyState.loginCache&&
-    Date.now()-passkeyState.loginCacheAt<PASSKEY_OPTIONS_TTL&&
-    (!passkeyState.loginCacheEmail||
-     passkeyState.loginCacheEmail===email);
-  var options=fresh?passkeyState.loginCache:null;
-  passkeyState.loginCache=null;
-  passkeyState.loginCacheEmail=null;
-  if(passkeyState.loginTimer) clearTimeout(passkeyState.loginTimer);
-  return options;
-}
-function encodePasskeyCredential(cred){
-  var response=cred.response||{};
-  var encoded={
-    id:cred.id,
-    rawId:bufferToB64url(cred.rawId),
-    type:cred.type,
-    authenticatorAttachment:cred.authenticatorAttachment||null,
-    clientExtensionResults:cred.getClientExtensionResults?
-      cred.getClientExtensionResults():{},
-    response:{
-      clientDataJSON:bufferToB64url(response.clientDataJSON)
-    }
-  };
-  if(response.attestationObject)
-    encoded.response.attestationObject=
-      bufferToB64url(response.attestationObject);
-  if(response.authenticatorData)
-    encoded.response.authenticatorData=
-      bufferToB64url(response.authenticatorData);
-  if(response.signature)
-    encoded.response.signature=bufferToB64url(response.signature);
-  if(response.userHandle)
-    encoded.response.userHandle=bufferToB64url(response.userHandle);
-  if(response.getTransports){
-    try{ encoded.response.transports=response.getTransports(); }
-    catch(e){}
-  }
-  return encoded;
-}
-function passkeyErrorMessage(err,context){
-  var name=String((err&&err.name)||"");
-  var cause=String((err&&err.latPasskeyCause)||"");
-  var inFrame=false;
-  try{ inFrame=window.top!==window.self; }catch(e){ inFrame=true; }
-  if(cause==="challenge")
-    return "El servidor mandó un reto de seguridad que este dispositivo no pudo leer. Recarga la página e inténtalo de nuevo; tu cuenta sigue protegida.";
-  if(cause==="user-id")
-    return "No pudimos preparar la llave para tu cuenta en este dispositivo. Cierra sesión, vuelve a entrar e inténtalo de nuevo; tu cuenta sigue protegida.";
-  if(name==="NotAllowedError")
-    return context==="login"?
-      "No se completó el acceso con tu llave: se canceló, pasó el tiempo o el dispositivo no confirmó tu identidad. Inténtalo de nuevo y confirma con Face ID, Touch ID o tu código cuando lo pida, o entra con tu correo o con Google.":
-      "No se creó la llave: se canceló, pasó el tiempo o el dispositivo no confirmó tu identidad. Inténtalo de nuevo y confirma con Face ID, Touch ID o tu código cuando el teléfono lo pida; tu cuenta sigue protegida.";
-  if(name==="InvalidStateError")
-    return context==="login"?
-      "Este dispositivo no encontró una llave de acceso para tu cuenta. Entra con tu correo o con Google y crea tu llave desde Mi cuenta en este dispositivo.":
-      "Este dispositivo ya tiene una llave de acceso para tu cuenta. Ya puedes usarla para entrar, sin crear otra.";
-  if(name==="SecurityError")
-    return "La llave solo funciona en el sitio oficial abierto directamente en Safari: entra a l-atelier-kohl.vercel.app, inicia sesión y créala desde Mi cuenta. Dentro de otra app o de una vista previa, el teléfono la rechaza.";
-  if(name==="NotSupportedError")
-    return "Este dispositivo no admite llaves de acceso tal como está ahora. Actualiza iOS y Safari, activa Face ID, Touch ID o un código en Ajustes, e inténtalo de nuevo en l-atelier-kohl.vercel.app abierto en Safari; mientras tanto entra con tu correo o con Google."+
-      (inFrame?" Dentro de otra app o vista previa también puede fallar.":"");
-  if(name==="ConstraintError")
-    return "Este dispositivo no pudo confirmar tu identidad para la llave. Activa Face ID, Touch ID o un código en Ajustes e inténtalo de nuevo; tu cuenta sigue protegida.";
-  if(name==="AbortError")
-    return "Se interrumpió el proceso. Inténtalo de nuevo cuando estés listo.";
-  if(name==="TypeError")
-    return "El teléfono rechazó los datos de la llave. Recarga la página, abre l-atelier-kohl.vercel.app directamente en Safari e inténtalo de nuevo; tu cuenta sigue protegida.";
-  return context==="login"?
-    "No pudimos validar tu llave de acceso. Entra con tu correo o con Google e inténtalo de nuevo desde Mi cuenta.":
-    "No pudimos crear tu llave de acceso. Revisa tu conexión e inténtalo de nuevo; tu cuenta sigue protegida.";
-}
-var PASSKEY_NOT_READY=
-  "Las llaves de acceso se están activando en el servidor. Tu "+
-  "cuenta sigue protegida con tu correo, Google y la verificación "+
-  "en dos pasos; inténtalo de nuevo más tarde.";
-document.getElementById("passkeyRegisterBtn")
-  .addEventListener("click",function(){
-  if(passkeyState.busy||!supabaseUser) return;
-  if(!passkeySupported()){ renderPasskeyState(); return; }
-  passkeyState.busy=true;
-  passkeyState.confirmRemove=false;
-  renderPasskeyState();
-  var attempted=false;
-  function done(msg){
-    passkeyState.busy=false;
-    renderPasskeyState();
-    if(msg) setPasskeyStatus(msg);
-    /* Deja listas opciones nuevas para el siguiente toque, sin
-       que Safari pierda el gesto esperando al servidor. */
-    if(attempted) prefetchPasskeyRegisterOptions();
-  }
-  function createWith(options){
-    attempted=true;
-    setPasskeyStatus(
-      "Confirma con tu huella, tu rostro o el PIN de este dispositivo para crear tu llave.");
-    /* Llamada inmediata dentro del toque: en iPhone, esperar una
-       petición antes de crear la llave hace que Safari la rechace. */
-    var creating;
-    try{
-      creating=navigator.credentials.create({publicKey:options});
-    }catch(err){
-      done(passkeyErrorMessage(err,"register"));
-      return;
-    }
-    Promise.resolve(creating).then(function(cred){
-      if(!cred){ done(passkeyErrorMessage(null,"register")); return null; }
-      setPasskeyStatus("Validando tu llave en el servidor…");
-      return serverApi("/api/passkey","POST",
-        {action:"register-verify",
-         credential:encodePasskeyCredential(cred)},15000);
-    }).then(function(res){
-      if(!res) return;
-      if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
-      if(!res.ok){
-        var err=serverAuthError(res);
-        done(err.latServerMessage||
-          "El servidor no pudo validar tu llave de acceso. Inténtalo de nuevo; tu cuenta sigue protegida.");
-        return;
-      }
-      passkeyState.registered=true;
-      done("Listo: tu llave de acceso quedó activa. La próxima vez entra con tu huella, tu rostro o el PIN de este dispositivo, sin contraseña.");
-    }).catch(function(err){
-      done(passkeyErrorMessage(err,"register"));
-    });
-  }
-  var cached=takeCachedRegisterOptions();
-  if(cached){ createWith(cached); return; }
-  setPasskeyStatus("Preparando tu llave de acceso…");
-  serverApi("/api/passkey","POST",{action:"register-options"},15000)
-    .then(function(res){
-      if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
-      if(!res.ok){
-        var err=serverAuthError(res);
-        done(err.latServerMessage||
-          "No pudimos preparar tu llave de acceso. Revisa tu conexión e inténtalo de nuevo; tu cuenta sigue protegida.");
-        return;
-      }
-      var options;
-      try{ options=normalizeRegisterOptions(res.data); }
-      catch(e){ done(passkeyErrorMessage(e,"register")); return; }
-      if(!options){ done(PASSKEY_NOT_READY); return; }
-      createWith(options);
-    }).catch(function(err){
-      done(passkeyErrorMessage(err,"register"));
-    });
-});
-document.getElementById("passkeyRemoveBtn")
-  .addEventListener("click",function(){
-  if(passkeyState.busy||!supabaseUser) return;
-  if(!passkeyState.confirmRemove){
-    passkeyState.confirmRemove=true;
-    renderPasskeyState();
-    setPasskeyStatus(
-      "Esto quita tus llaves de acceso de tu cuenta: ya no podrás entrar con huella, rostro o PIN hasta crear una nueva. Toca de nuevo para confirmar.");
-    return;
-  }
-  passkeyState.busy=true;
-  renderPasskeyState();
-  serverApi("/api/passkey","POST",{action:"remove"},12000)
-    .then(function(res){
-      passkeyState.busy=false;
-      passkeyState.confirmRemove=false;
-      if(res.ok){
-        passkeyState.registered=false;
-        renderPasskeyState();
-        setPasskeyStatus(
-          "Tus llaves de acceso se quitaron. Puedes crear una nueva cuando quieras; tu cuenta sigue protegida con tu correo, Google y la verificación en dos pasos.");
-      }else{
-        renderPasskeyState();
-        setPasskeyStatus(apiUnavailable(res)?PASSKEY_NOT_READY:
-          "No pudimos quitar tus llaves de acceso. Revisa tu conexión e inténtalo de nuevo.");
-      }
-    }).catch(function(){
-      passkeyState.busy=false;
-      passkeyState.confirmRemove=false;
-      renderPasskeyState();
-      setPasskeyStatus(
-        "No pudimos quitar tus llaves de acceso. Revisa tu conexión e inténtalo de nuevo.");
-    });
-});
-document.getElementById("passkeyLoginBtn")
-  .addEventListener("click",function(){
-  if(passkeyState.busy||supabaseUser) return;
-  if(loginIsLocked(true)) return;
-  if(!passkeySupported()){
-    accountFeedback(
-      "Este dispositivo o navegador no admite llaves de acceso. Entra con tu correo o con Google.");
-    return;
-  }
-  var btn=this;
-  passkeyState.busy=true;
-  btn.disabled=true;
-  serverSession.disabled=false;
-  var attempted=false;
-  function done(msg,kind){
-    passkeyState.busy=false;
-    btn.disabled=Date.now()<loginGuard.lockedUntil;
-    if(msg) accountFeedback(msg,kind);
-    if(attempted&&!supabaseUser) prefetchPasskeyLoginOptions();
-  }
-  function getWith(options){
-    attempted=true;
-    accountFeedback(
-      "Confirma con tu huella, tu rostro o el PIN de este dispositivo para entrar.");
-    /* Llamada inmediata dentro del toque, igual que al crearla:
-       Safari en iPhone rechaza la llave si antes se espera red. */
-    var getting;
-    try{
-      getting=navigator.credentials.get({publicKey:options});
-    }catch(err){
-      done(passkeyErrorMessage(err,"login"));
-      return;
-    }
-    Promise.resolve(getting).then(function(cred){
-      if(!cred){ done(passkeyErrorMessage(null,"login")); return null; }
-      accountFeedback("Validando tu llave en el servidor…");
-      return serverApi("/api/passkey","POST",
-        {action:"login-verify",
-         credential:encodePasskeyCredential(cred)},15000);
-    }).then(function(res){
-      if(!res) return;
-      if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
-      if(!res.ok){
-        var err=serverAuthError(res);
-        passkeyState.busy=false;
-        btn.disabled=Date.now()<loginGuard.lockedUntil;
-        handleAuthError(err,"password");
-        if(!supabaseUser) prefetchPasskeyLoginOptions();
-        return;
-      }
-      var data=res.data||{};
-      establishFromServer(data).then(function(established){
-        passkeyState.busy=false;
-        if(established){
-          resetLoginGuard(false);
-          accountFeedback(
-            String(data.message||"").trim()||
-            "Sesión iniciada con tu llave de acceso. Bienvenida a L’Atelier.",
-            "ok");
-          renderAccountSession();
-        }else{
-          btn.disabled=false;
-          accountFeedback(
-            "Tu llave fue aceptada, pero no pudimos cargar tu cuenta aquí. Recarga la página; si sigue igual, entra con tu correo o con Google.");
-          if(!supabaseUser) prefetchPasskeyLoginOptions();
-        }
-      });
-    }).catch(function(err){
-      done(passkeyErrorMessage(err,"login"));
-    });
-  }
-  var email=currentLoginEmail();
-  var cached=takeCachedLoginOptions(email);
-  if(cached){ getWith(cached); return; }
-  accountFeedback("Preparando tu llave de acceso…");
-  var body={action:"login-options"};
-  if(email) body.email=email;
-  serverApi("/api/passkey","POST",body,15000).then(function(res){
-    if(apiUnavailable(res)){ done(PASSKEY_NOT_READY); return; }
-    if(!res.ok){
-      var err=serverAuthError(res);
-      if(Number(err.retryAfterSec)>0){
-        loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,
-          Date.now()+Number(err.retryAfterSec)*1000);
-        updateLockUI();
-        if(loginGuard.timer) clearInterval(loginGuard.timer);
-        loginGuard.timer=setInterval(updateLockUI,250);
-      }
-      done(err.latServerMessage||
-        "No pudimos preparar el acceso con tu llave. Entra con tu correo o con Google e inténtalo de nuevo.");
-      return;
-    }
-    var options;
-    try{ options=normalizeLoginOptions(res.data); }
-    catch(e){ done(passkeyErrorMessage(e,"login")); return; }
-    if(!options){ done(PASSKEY_NOT_READY); return; }
-    getWith(options);
-  }).catch(function(err){
-    done(passkeyErrorMessage(err,"login"));
-  });
-});
-/* Si la persona escribe su correo, se preparan opciones para esa
-   cuenta antes de que toque el botón de la llave. */
-(function(){
-  var emailInput=document.getElementById("accountEmailInput");
-  if(emailInput) emailInput.addEventListener("change",function(){
-    prefetchPasskeyLoginOptions(currentLoginEmail());
-  });
-})();
 /* Cierre de sesión: borra la cookie del servidor (DELETE
    /api/session) y cierra en Supabase. scope "local" solo este
    dispositivo; "global" invalida la sesión en todos. */
 var signOutAllConfirm=false;
+function resetSignOutAllConfirm(){
+  signOutAllConfirm=false;
+  var box=document.getElementById("signOutAllConfirmBox");
+  if(box) box.hidden=true;
+  ["signOutAllBtn","signOutAllConfirmBtn","signOutAllCancelBtn"]
+    .forEach(function(id){
+      var el=document.getElementById(id); if(el) el.disabled=false;
+    });
+  var allBtn=document.getElementById("signOutAllBtn");
+  if(allBtn) allBtn.textContent="Cerrar sesión en todos los dispositivos";
+}
 function performSignOut(scope){
   var global=scope==="global";
   serverSession.disabled=true;
@@ -5801,10 +5179,7 @@ function performSignOut(scope){
   purgeLocalAuthTokens();
   function done(msg){
     supabaseUser=null; serverSession.userOnly=false;
-    signOutAllConfirm=false;
-    var allBtn=document.getElementById("signOutAllBtn");
-    if(allBtn){ allBtn.disabled=false;
-      allBtn.textContent="Cerrar sesión en todos los dispositivos"; }
+    resetSignOutAllConfirm();
     clearSessionActivity(); clearSavedMemory(); resetLoginGuard(true);
     mfaChallenge.pending=false; mfaChallenge.factorId=null;
     resetMfaUI(); newCaptcha();
@@ -5844,19 +5219,34 @@ document.getElementById("signOutBtn").addEventListener("click",function(){
   performSignOut("local");
 });
 document.getElementById("signOutAllBtn").addEventListener("click",function(){
-  if(!signOutAllConfirm){
-    signOutAllConfirm=true;
-    this.textContent="¿Seguro? Toca de nuevo para cerrar en todos";
-    accountFeedback("Esto cierra tu sesión en todos los dispositivos donde hayas entrado, incluido este. Toca de nuevo el botón para confirmar.");
-    return;
+  signOutAllConfirm=true;
+  var box=document.getElementById("signOutAllConfirmBox");
+  if(box){
+    box.hidden=false;
+    if(box.scrollIntoView) box.scrollIntoView({block:"nearest"});
   }
+  var cancel=document.getElementById("signOutAllCancelBtn");
+  if(cancel) cancel.focus();
+});
+document.getElementById("signOutAllCancelBtn").addEventListener("click",function(){
+  resetSignOutAllConfirm();
+  var allBtn=document.getElementById("signOutAllBtn");
+  if(allBtn) allBtn.focus();
+});
+document.getElementById("signOutAllConfirmBtn").addEventListener("click",function(){
+  if(!signOutAllConfirm) return;
   this.disabled=true;
+  var cancel=document.getElementById("signOutAllCancelBtn");
+  if(cancel) cancel.disabled=true;
+  var allBtn=document.getElementById("signOutAllBtn");
+  if(allBtn) allBtn.disabled=true;
   performSignOut("global");
 });
 /* Actividad real de la persona (no la renovación automática de la
-   sesión) mantiene viva la sesión; la revisión periódica y al
-   volver a la pestaña cierra la sesión si pasaron 7 días. */
-["pointerdown","keydown","touchstart"].forEach(function(name){
+   sesión) mantiene viva la sesión corta; la revisión cada segundo
+   avisa 2 minutos antes y cierra la sesión a los 30 minutos sin
+   actividad, también al volver a la pestaña. */
+["pointerdown","keydown","touchstart","scroll"].forEach(function(name){
   document.addEventListener(name,function(){ touchSessionActivity(false); },{passive:true});
 });
 document.addEventListener("visibilitychange",function(){
@@ -5867,7 +5257,7 @@ window.addEventListener("focus",function(){
   if(!supabaseUser) return;
   if(!enforceSessionInactivity()) touchSessionActivity(false);
 });
-setInterval(enforceSessionInactivity,60*60*1000);
+setInterval(enforceSessionInactivity,1000);
 initSupabase();
 
 
