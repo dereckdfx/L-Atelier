@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET') {
       const r = await supabase(
-        '/rest/v1/saved_stories?select=article_id,saved_at&order=saved_at.desc',
+        '/rest/v1/saved_stories?select=article_slug,created_at&order=created_at.desc',
         { accessToken }
       );
       if (r.status !== 200 || !Array.isArray(r.data)) {
@@ -70,8 +70,8 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         ok: true,
         stories: r.data
-          .filter((row) => row && cleanSlug(row.article_id))
-          .map((row) => ({ id: row.article_id, savedAt: Date.parse(row.saved_at) || null })),
+          .filter((row) => row && cleanSlug(row.article_slug))
+          .map((row) => ({ id: row.article_slug, savedAt: Date.parse(row.created_at) || null })),
       });
     }
 
@@ -83,20 +83,20 @@ module.exports = async (req, res) => {
     if (req.method === 'POST') {
       const items = Array.isArray(body.stories)
         ? body.stories
-        : [{ id: body.id || body.article_id, savedAt: body.savedAt }];
+        : [{ id: body.id || body.article_slug, savedAt: body.savedAt }];
       if (!items.length || items.length > 200) {
         return sendError(res, 400, 'stories', 'Envía entre 1 y 200 historias para guardar.');
       }
       const rows = [];
       const seen = new Set();
       for (const item of items) {
-        const id = cleanSlug(item && (item.id || item.article_id));
+        const id = cleanSlug(item && (item.id || item.article_slug));
         if (!id) return sendError(res, 400, 'story', 'Una de las historias no es válida. Recarga la página e inténtalo de nuevo.');
         if (seen.has(id)) continue;
         seen.add(id);
-        rows.push({ user_id: user.id, article_id: id, saved_at: cleanSavedAt(item.savedAt || item.saved_at) });
+        rows.push({ user_id: user.id, article_slug: id, created_at: cleanSavedAt(item.savedAt || item.created_at) });
       }
-      const r = await supabase('/rest/v1/saved_stories?on_conflict=user_id,article_id', {
+      const r = await supabase('/rest/v1/saved_stories?on_conflict=user_id,article_slug', {
         method: 'POST',
         accessToken,
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -112,12 +112,12 @@ module.exports = async (req, res) => {
     const queryId = (() => {
       try { return new URL(req.url, 'http://localhost').searchParams.get('id'); } catch { return null; }
     })();
-    const id = cleanSlug(body.id || body.article_id || queryId);
+    const id = cleanSlug(body.id || body.article_slug || queryId);
     if (!id) {
       return sendError(res, 400, 'story', 'No sabemos qué historia quitar. Recarga la página e inténtalo de nuevo.');
     }
     const r = await supabase(
-      `/rest/v1/saved_stories?user_id=eq.${encodeURIComponent(user.id)}&article_id=eq.${encodeURIComponent(id)}`,
+      `/rest/v1/saved_stories?user_id=eq.${encodeURIComponent(user.id)}&article_slug=eq.${encodeURIComponent(id)}`,
       { method: 'DELETE', accessToken, headers: { Prefer: 'return=minimal' } }
     );
     if (r.status >= 400) {
