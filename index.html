@@ -1214,12 +1214,12 @@ body.account-mode{padding-bottom:0}
   <a class="back-link" href="#/">&larr; Volver a la portada</a>
   <p class="kicker" style="margin-top:18px">Mi cuenta · L’Atelier</p>
   <h1 id="savedTitle" tabindex="-1">Historias guardadas</h1>
-  <p class="dek">Todo lo que marques con «Guardar esta historia» queda aquí, en este navegador, para leerlo cuando quieras.</p>
+  <p class="dek">Todo lo que marques con «Guardar esta historia» queda en tu cuenta, en el servidor, para leerlo cuando quieras en cualquier dispositivo. Nada se guarda en este navegador.</p>
   <p class="search-count" id="savedViewCount" aria-live="polite"></p>
   <p id="savedAccountStatus" style="color:var(--muted);margin:10px 0 0"></p>
   <div class="saved-list" id="savedList"></div>
   <div id="savedEmpty" hidden>
-    <p class="empty">Todavía no guardaste ninguna historia.</p>
+    <p class="empty" id="savedEmptyText">Todavía no guardaste ninguna historia.</p>
     <p style="text-align:center"><a class="btn" href="#/archivo">Explorar artículos</a></p>
   </div>
   <a class="back-link" href="#/" style="margin-top:40px">&larr; Volver a la portada</a>
@@ -1246,7 +1246,7 @@ body.account-mode{padding-bottom:0}
     <div class="account-session" id="accountSession" hidden>
       <p class="kicker">Sesión iniciada</p>
       <p class="email" id="accountEmail"></p>
-      <p id="accountSyncStatus">Tus historias guardadas se sincronizan con tu cuenta.</p>
+      <p id="accountSyncStatus">Tus historias guardadas viven en tu cuenta, en el servidor.</p>
       <div class="account-actions">
         <a class="btn" href="#/guardados">Ver historias guardadas</a>
         <button class="btn ghost" id="signOutBtn" type="button">Cerrar sesión</button>
@@ -1346,7 +1346,7 @@ body.account-mode{padding-bottom:0}
 
     <div class="account-cookies">
       <button type="button" id="cookiePrefsBtn" aria-expanded="false" aria-controls="cookiePrefsText">Administrar preferencias de cookies</button>
-      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión en una cookie protegida del servidor (HttpOnly, Secure y SameSite), que ningún script de la página puede leer, y en este navegador tus historias guardadas. Al cerrar sesión, esa cookie se borra en el servidor.</p>
+      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión en una cookie protegida del servidor (HttpOnly, Secure y SameSite), que ningún script de la página puede leer. Tus historias guardadas también viven en el servidor, en tu cuenta: nada se guarda en este navegador. Al cerrar sesión, esa cookie se borra en el servidor.</p>
     </div>
   </div>
   </div>
@@ -1364,7 +1364,7 @@ body.account-mode{padding-bottom:0}
   <p>L’Atelier puede actualizar este convenio cuando cambien sus servicios o la normativa aplicable. La versión vigente será siempre la publicada en esta página, con su fecha de actualización. El uso continuado del sitio después de un cambio significa que aceptas la nueva versión.</p>
 
   <h2>1. Uso personal</h2>
-  <p>El contenido de L’Atelier se ofrece para tu lectura y disfrute personal. Puedes consultar los artículos, guardar historias en tu cuenta o en tu navegador y compartir los enlaces públicos del sitio. No está permitido reproducir, distribuir, vender ni explotar comercialmente el contenido, ni usar sistemas automatizados para extraerlo de forma masiva, sin autorización previa y por escrito de L’Atelier.</p>
+  <p>El contenido de L’Atelier se ofrece para tu lectura y disfrute personal. Puedes consultar los artículos, guardar historias en tu cuenta, en el servidor, y compartir los enlaces públicos del sitio. No está permitido reproducir, distribuir, vender ni explotar comercialmente el contenido, ni usar sistemas automatizados para extraerlo de forma masiva, sin autorización previa y por escrito de L’Atelier.</p>
 
   <h2>2. Propiedad del contenido</h2>
   <p>Los textos, titulares, diseño, logotipo, nombre L’Atelier y la selección y ordenación de los materiales pertenecen a L’Atelier o a quienes le han autorizado su uso, y están protegidos por la legislación de propiedad intelectual. Algunas fotografías e imágenes pertenecen a terceros y se publican con licencia o permiso, con el crédito correspondiente junto a cada imagen; esos derechos siguen siendo de sus titulares.</p>
@@ -1535,6 +1535,28 @@ window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtya
    (fragmento con tokens o código PKCE). Se captura aquí, antes de que
    el enrutador la lea como ruta, se limpia la URL para que los tokens
    no queden a la vista y la persona aterriza en su cuenta. */
+/* Nada se guarda en local: todo vive en el servidor. Al cargar se
+   purgan las claves antiguas de este sitio (historias, sesión,
+   actividad y contador de intentos) de localStorage y
+   sessionStorage, para que no quede ningún dato de cuenta ni
+   historias guardadas en el navegador. */
+window.__latelierPurgeLocal=(function(){
+  function purgeStore(store){
+    var keys=[];
+    for(var i=0;i<store.length;i++) keys.push(store.key(i));
+    keys.forEach(function(k){
+      if(k&&(/^latelier\./.test(k)||/^sb-.*-auth-token$/.test(k)||
+         /-code-verifier$/.test(k)))
+        store.removeItem(k);
+    });
+  }
+  function purge(){
+    try{ purgeStore(window.localStorage); }catch(e){}
+    try{ purgeStore(window.sessionStorage); }catch(e){}
+  }
+  purge();
+  return purge;
+})();
 window.__latelierAuthReturn=(function(){
   try{
     var hash=window.location.hash||"",search=window.location.search||"";
@@ -2455,36 +2477,45 @@ var siteFooter=document.getElementById("siteFooter");
 var adBanner=document.getElementById("adBanner");
 var HOME_TITLE=document.title;
 var currentId=null;
-/* Guardado real en este navegador. La interfaz (has/toggle/list) es la misma
-   que usará la sincronización con cuentas cuando se añada el backend. */
 var LEGACY_SLUGS={"pasarela": "chanel-roma-palazzo-farnese", "portada": "diana-vestido-venganza-subasta", "bolsos": "saint-laurent-levis-501", "belleza": "belleza-fiesta-2026", "cultura": "art-basel-miami-beach-2026", "celebridades": "zendaya-mcqueen-bad-romance", "perfume": "perfume-invierno-alpino", "manos": "virginia-burlina-mcqueen", "street": "aqua-splash-pantone-2027", "sastreria": "matthieu-blazy-disenador-ano-2026", "desfile": "dior-biblioteca-trinity-dublin", "boceto": "oficios-metiers-dart-chanel", "vestido": "sabrina-carpenter-dior", "joyas": "alta-joyeria-sauer-miami", "hoteles": "hoteles-lujo-invierno-2026"};
+/* Historias guardadas: viven solo en el servidor, en la cuenta
+   (/api/stories con la cookie protegida de sesión). Esta lista en
+   memoria es solo el reflejo de lo que el servidor devolvió en esta
+   visita: no se lee ni se escribe nada en el navegador, empieza
+   vacía al cargar y se vacía al cerrar sesión. Sin sesión no se
+   guarda nada: guardar pide iniciar sesión. */
 var SavedStore=(function(){
-  var KEY="latelier.saved.v1", items=[];
-  try{ items=JSON.parse(window.localStorage.getItem(KEY)||"[]"); if(!Array.isArray(items)) items=[]; }catch(e){ items=[]; }
-  items=items.filter(function(x){ return x&&typeof x.id==="string"&&/^[a-z0-9-]{1,120}$/.test(x.id); })
-    .map(function(x){ return {id:(LEGACY_SLUGS[x.id]||x.id),savedAt:(typeof x.savedAt==="number"&&isFinite(x.savedAt))?x.savedAt:Date.now()}; });
-  var lastPersistOk=true;
-  function persist(){
-    try{ window.localStorage.setItem(KEY,JSON.stringify(items)); lastPersistOk=true; }
-    catch(e){ lastPersistOk=false; }
+  var items=[];
+  function clean(next){
+    var seen={},out=[];
+    (next||[]).forEach(function(x){
+      if(!x||typeof x.id!=="string") return;
+      var id=LEGACY_SLUGS[x.id]||x.id;
+      if(!/^[a-z0-9-]{1,120}$/.test(id)||seen[id]) return;
+      seen[id]=1;
+      var t=(typeof x.savedAt==="number")?x.savedAt:Date.parse(x.savedAt||"");
+      out.push({id:id,savedAt:(isFinite(t)&&t>0)?t:Date.now()});
+    });
+    out.sort(function(a,b){ return b.savedAt-a.savedAt; });
+    return out;
   }
   return {
-    persistOk:function(){ return lastPersistOk; },
     has:function(id){ return items.some(function(x){return x.id===id;}); },
-    toggle:function(id){
-      if(this.has(id)){ items=items.filter(function(x){return x.id!==id;}); }
-      else{ items.unshift({id:id,savedAt:Date.now()}); }
-      persist();
-      if(window.__latelierSavedChanged) window.__latelierSavedChanged(id,this.has(id));
-      return this.has(id);
-    },
-    remove:function(id){ items=items.filter(function(x){return x.id!==id;}); persist();
-      if(window.__latelierSavedChanged) window.__latelierSavedChanged(id,false); },
     list:function(){ return items.slice(); },
-    replaceAll:function(next){ items=next.slice(); persist(); },
-    count:function(){ return items.length; }
+    count:function(){ return items.length; },
+    replaceAll:function(next){ items=clean(next); },
+    setSaved:function(id,savedAt){
+      items=clean([{id:id,savedAt:savedAt||Date.now()}].concat(items));
+    },
+    remove:function(id){ items=items.filter(function(x){return x.id!==id;}); },
+    clear:function(){ items=[]; }
   };
 })();
+function clearSavedMemory(){
+  SavedStore.clear();
+  if(document.getElementById("saveBtn")&&typeof updateSaveBtn==="function")
+    updateSaveBtn();
+}
 function goToArticle(id){
   var target="#/article/"+id;
   if(location.hash===target) renderArticle(id);
@@ -2600,14 +2631,25 @@ function hideAllViews(){
   document.body.classList.remove("account-mode");
   siteFooter.hidden=false; if(adBanner) adBanner.hidden=false;
 }
-function renderSaved(){
+function renderSaved(skipSync){
   stopAudio();
   hideAllViews(); savedView.hidden=false; fadeIn(savedView);
   document.title="Historias guardadas — L’Atelier";
-  var items=SavedStore.list().map(function(x){ return byId[x.id]; }).filter(Boolean);
+  var hasUser=typeof supabaseUser!=="undefined"&&!!supabaseUser;
+  var mfaPending=typeof mfaChallenge!=="undefined"&&mfaChallenge.pending;
+  if(hasUser&&!mfaPending&&!skipSync&&typeof syncSavedStories==="function")
+    syncSavedStories();
+  if(typeof updateAccountHeader==="function") updateAccountHeader();
+  var items=(hasUser&&!mfaPending)?
+    SavedStore.list().map(function(x){ return byId[x.id]; }).filter(Boolean):[];
   document.getElementById("savedViewCount").textContent=
     items.length?(items.length+(items.length===1?" historia guardada":" historias guardadas")):"";
   document.getElementById("savedEmpty").hidden=items.length>0;
+  document.getElementById("savedEmptyText").textContent=!hasUser?
+    "Inicia sesión para ver tus historias guardadas: viven en tu cuenta, en el servidor, no en este navegador.":
+    mfaPending?
+    "Completa la verificación en dos pasos para ver tus historias guardadas.":
+    "Todavía no guardaste ninguna historia.";
   var list=document.getElementById("savedList"); list.innerHTML="";
   items.forEach(function(a){
     var row=document.createElement("div"); row.className="saved-item reveal";
@@ -2619,13 +2661,29 @@ function renderSaved(){
   });
   list.querySelectorAll("[data-remove]").forEach(function(btn){
     btn.addEventListener("click",function(){
-      SavedStore.remove(btn.getAttribute("data-remove"));
-      var persistOk=SavedStore.persistOk();
-      updateSaveBtn(); renderSaved();
-      if(!persistOk){
-        var st=document.getElementById("savedAccountStatus");
-        if(st) st.textContent="Se quitó de la lista, pero este navegador no dejó guardar el cambio (puede estar en modo privado o sin espacio). Al recargar podría reaparecer; inicia sesión para que tus historias se guarden en tu cuenta.";
+      var id=btn.getAttribute("data-remove");
+      var st=document.getElementById("savedAccountStatus");
+      if(typeof supabaseUser==="undefined"||!supabaseUser){
+        if(st) st.innerHTML='Inicia sesión para gestionar tus historias guardadas: viven en tu cuenta, en el servidor. <a href="#/cuenta" style="color:var(--fg)">Iniciar sesión</a>';
+        return;
       }
+      btn.disabled=true; btn.textContent="Quitando…";
+      serverRemoveStory(id).then(function(res){
+        if(res.ok){
+          SavedStore.remove(id);
+          updateSaveBtn(); renderSaved(true);
+          var st2=document.getElementById("savedAccountStatus");
+          if(st2) st2.textContent="Historia retirada de tu cuenta.";
+        }else{
+          btn.disabled=false; btn.textContent="Quitar";
+          if(st) st.textContent=(res.status===401||res.status===403)?
+            "Tu sesión venció, así que la historia sigue guardada en tu cuenta. Vuelve a iniciar sesión para quitarla.":
+            "No pudimos quitarla en el servidor, así que sigue guardada en tu cuenta. Revisa tu conexión e inténtalo de nuevo.";
+        }
+      }).catch(function(){
+        btn.disabled=false; btn.textContent="Quitar";
+        if(st) st.textContent="No pudimos quitarla en el servidor, así que sigue guardada en tu cuenta. Revisa tu conexión e inténtalo de nuevo.";
+      });
     });
   });
   window.scrollTo(0,0); observeReveals(savedView);
@@ -2989,19 +3047,46 @@ function updateSaveBtn(){
   var n=SavedStore.count();
   document.getElementById("savedCount").textContent=n?(n+(n===1?" historia guardada":" historias guardadas")):"";
 }
+var saveBusy=false;
 document.getElementById("saveBtn").addEventListener("click",function(){
-  if(!currentId) return;
-  var nowSaved=SavedStore.toggle(currentId);
-  updateSaveBtn();
-  if(!SavedStore.persistOk()){
-    document.getElementById("readerFeedback").textContent=nowSaved?
-      "Este navegador no dejó guardar la historia (puede estar en modo privado o sin espacio), así que al recargar se perderá. Inicia sesión para guardarla en tu cuenta.":
-      "Se retiró de la lista, pero este navegador no dejó guardar el cambio (puede estar en modo privado o sin espacio). Al recargar podría reaparecer.";
+  if(!currentId||saveBusy) return;
+  var btn=this;
+  var feedback=document.getElementById("readerFeedback");
+  var hasUser=typeof supabaseUser!=="undefined"&&!!supabaseUser;
+  var mfaPending=typeof mfaChallenge!=="undefined"&&mfaChallenge.pending;
+  if(!hasUser||mfaPending){
+    feedback.innerHTML=mfaPending?
+      "Completa primero la verificación en dos pasos para guardar historias en tu cuenta.":
+      'Inicia sesión para guardar esta historia en tu cuenta, en el servidor. Nada se guarda en este navegador. <a href="#/cuenta" style="color:var(--fg);text-decoration:underline">Iniciar sesión</a>';
     return;
   }
-  document.getElementById("readerFeedback").textContent=nowSaved?
-    "Guardada. La encuentras en «Historias guardadas», en el menú.":
-    "Retirada de tus historias guardadas.";
+  var id=currentId, wasSaved=SavedStore.has(id);
+  saveBusy=true; btn.disabled=true;
+  feedback.textContent=wasSaved?"Quitando de tu cuenta…":"Guardando en tu cuenta…";
+  var request=wasSaved?serverRemoveStory(id):serverSaveStory(id,Date.now());
+  request.then(function(res){
+    saveBusy=false; btn.disabled=false;
+    if(res.ok){
+      if(wasSaved) SavedStore.remove(id);
+      else SavedStore.setSaved(id,Date.now());
+      updateSaveBtn();
+      feedback.textContent=wasSaved?
+        "Retirada de tus historias guardadas.":
+        "Guardada en tu cuenta. La encuentras en «Historias guardadas», en el menú.";
+    }else if(res.status===401||res.status===403){
+      clearSavedMemory();
+      feedback.innerHTML='Tu sesión venció, así que no se guardó nada. <a href="#/cuenta" style="color:var(--fg);text-decoration:underline">Vuelve a iniciar sesión</a> e inténtalo de nuevo.';
+    }else{
+      feedback.textContent=wasSaved?
+        "No pudimos quitarla en el servidor, así que sigue guardada en tu cuenta. Revisa tu conexión e inténtalo de nuevo.":
+        "No pudimos guardarla en el servidor, así que no quedó guardada. Revisa tu conexión e inténtalo de nuevo.";
+    }
+  }).catch(function(){
+    saveBusy=false; btn.disabled=false;
+    feedback.textContent=wasSaved?
+      "No pudimos quitarla en el servidor, así que sigue guardada en tu cuenta. Revisa tu conexión e inténtalo de nuevo.":
+      "No pudimos guardarla en el servidor, así que no quedó guardada. Revisa tu conexión e inténtalo de nuevo.";
+  });
 });
 document.getElementById("copyBtn").addEventListener("click",function(){
   var a=byId[currentId]; if(!a) return;
@@ -3232,28 +3317,23 @@ function observeReveals(scope){}
 /* ===== Cuenta e inicio de sesión ===== */
 var accountView=document.getElementById("accountView");
 var supabaseClient=null, supabaseUser=null, accountPasswordMode=false;
-/* Cierre de sesión por inactividad: si pasan 7 días sin actividad
-   en este navegador, la sesión se cierra sola. Solo se guarda la
-   fecha de la última actividad. */
+/* Cierre de sesión por inactividad dentro de esta visita: si
+   pasan 7 días sin actividad con la pestaña abierta, la sesión se
+   cierra sola. La última actividad vive solo en memoria: nada se
+   guarda en el navegador, y el vencimiento real de la sesión lo
+   impone la cookie protegida del servidor. */
 var SESSION_IDLE_LIMIT=7*24*60*60*1000;
-var SESSION_ACTIVITY_KEY="latelier.lastActivity.v1";
-var lastActivityWriteAt=0;
+var lastActivityAt=0;
 function touchSessionActivity(force){
   if(!supabaseUser&&!force) return;
   var now=Date.now();
-  if(!force&&now-lastActivityWriteAt<60000) return;
-  lastActivityWriteAt=now;
-  try{ window.localStorage.setItem(SESSION_ACTIVITY_KEY,String(now)); }catch(e){}
+  if(!force&&now-lastActivityAt<60000) return;
+  lastActivityAt=now;
 }
-function clearSessionActivity(){
-  lastActivityWriteAt=0;
-  try{ window.localStorage.removeItem(SESSION_ACTIVITY_KEY); }catch(e){}
-}
+function clearSessionActivity(){ lastActivityAt=0; }
 function sessionIdleExpired(){
-  var last=0;
-  try{ last=Number(window.localStorage.getItem(SESSION_ACTIVITY_KEY))||0; }catch(e){ last=0; }
-  if(!last||!isFinite(last)){ touchSessionActivity(true); return false; }
-  return Date.now()-last>SESSION_IDLE_LIMIT;
+  if(!lastActivityAt){ touchSessionActivity(true); return false; }
+  return Date.now()-lastActivityAt>SESSION_IDLE_LIMIT;
 }
 function enforceSessionInactivity(){
   if(!supabaseClient||!supabaseUser) return false;
@@ -3261,6 +3341,7 @@ function enforceSessionInactivity(){
   var client=supabaseClient;
   supabaseUser=null; mfaChallenge.pending=false; mfaChallenge.factorId=null;
   serverSession.disabled=true; serverSession.userOnly=false;
+  clearSavedMemory();
   deleteServerSession();
   clearSessionActivity();
   client.auth.signOut({scope:"local"}).then(function(){
@@ -3300,8 +3381,9 @@ function accountRedirectUrl(){
    - Al cargar, GET /api/session dice si hay cuenta (y refresca).
    - Al cerrar sesión, DELETE /api/session borra la cookie.
    Si /api/session no existe (por ejemplo en el entorno del Space,
-   donde responde HTML o 404), el sitio sigue como antes: la sesión
-   se guarda en este navegador y nada se rompe.
+   donde responde HTML o 404), la sesión vive solo en memoria
+   durante esta visita: nada se guarda en el navegador y al
+   recargar habrá que iniciar sesión de nuevo.
    Mientras falta el código de la app autenticadora (MFA) no se
    guarda cookie: primero se completa la verificación. */
 var AUTH_STORAGE_KEY="latelier.auth.v1";
@@ -3311,43 +3393,20 @@ var serverSession={available:null,lastPostedRefresh:"",posting:false,
 function isAuthSessionKey(k){
   return k===AUTH_STORAGE_KEY||/^sb-.*-auth-token$/.test(k);
 }
-/* Almacén para Supabase: la sesión vive solo en memoria durante la
-   visita (la persistencia es la cookie del servidor); el verificador
-   PKCE de Google sí debe sobrevivir la redirección y va al navegador,
-   igual que una sesión antigua que aún no se haya migrado. */
+/* Almacén para Supabase: solo memoria durante la visita. Nada de
+   la cuenta (sesión, tokens, verificadores) se lee ni se escribe
+   en el navegador; la persistencia es la cookie del servidor y
+   las claves antiguas se purgan al cargar. */
 var authStorageAdapter={
   getItem:function(k){
-    if(Object.prototype.hasOwnProperty.call(authMemoryStore,k))
-      return authMemoryStore[k];
-    try{ return window.localStorage.getItem(k); }catch(e){ return null; }
+    return Object.prototype.hasOwnProperty.call(authMemoryStore,k)?
+      authMemoryStore[k]:null;
   },
-  setItem:function(k,v){
-    authMemoryStore[k]=v;
-    if(!isAuthSessionKey(k)){
-      try{ window.localStorage.setItem(k,v); }catch(e){}
-    }
-  },
-  removeItem:function(k){
-    delete authMemoryStore[k];
-    try{ window.localStorage.removeItem(k); }catch(e){}
-  }
+  setItem:function(k,v){ authMemoryStore[k]=v; },
+  removeItem:function(k){ delete authMemoryStore[k]; }
 };
 function purgeLocalAuthTokens(){
-  try{
-    var keys=[];
-    for(var i=0;i<window.localStorage.length;i++)
-      keys.push(window.localStorage.key(i));
-    keys.forEach(function(k){
-      if(k&&(isAuthSessionKey(k)||/-code-verifier$/.test(k)))
-        window.localStorage.removeItem(k);
-    });
-  }catch(e){}
-}
-function fallbackPersistSession(session){
-  /* Sin servidor de sesión: como antes, en este navegador. */
-  try{
-    window.localStorage.setItem(AUTH_STORAGE_KEY,JSON.stringify(session));
-  }catch(e){}
+  if(window.__latelierPurgeLocal) window.__latelierPurgeLocal();
 }
 /* ===== Servidor propio (/api/...) =====
    En el sitio publicado, las funciones de servidor hacen el trabajo
@@ -3356,8 +3415,10 @@ function fallbackPersistSession(session){
    (llaves de acceso) y /api/session (cookie protegida). El navegador
    solo envía la petición por el mismo origen y muestra el resultado;
    ningún secreto vive en esta página. Si una ruta no existe (por
-   ejemplo en el entorno del Space, donde responde HTML o 404), se
-   usa el flujo directo anterior y nada se rompe. Un fallo de red no
+   ejemplo en el entorno del Space, donde responde HTML o 404), el
+   acceso puede seguir directo contra el servicio de cuentas, pero
+   ni la sesión ni las historias se guardan en el navegador: las
+   historias solo van por /api/stories. Un fallo de red no
    cuenta como «no existe»: no se reintenta por otra vía para no
    duplicar envíos. */
 function serverApi(path,method,body,timeoutMs){
@@ -3482,7 +3543,7 @@ function postSessionToServer(session){
     }else{
       if(res.notJson||res.status===404||res.status===405||res.status===501)
         serverSession.available=false;
-      fallbackPersistSession(session);
+      purgeLocalAuthTokens(); /* sin servidor: la sesión queda solo en memoria en esta visita */
     }
     var pending=serverSession.pendingPost;
     serverSession.pendingPost=null;
@@ -3510,18 +3571,6 @@ function fetchServerSession(){
     return user?{user:user}:{};
   });
 }
-function legacyLocalSession(){
-  try{
-    for(var i=0;i<window.localStorage.length;i++){
-      var k=window.localStorage.key(i);
-      if(!k||!/^sb-.*-auth-token$/.test(k)) continue;
-      var parsed=JSON.parse(window.localStorage.getItem(k)||"null");
-      var sess=parsed&&(parsed.currentSession||parsed);
-      if(sess&&sess.access_token&&sess.refresh_token) return sess;
-    }
-  }catch(e){}
-  return null;
-}
 function syncSessionToServer(){
   if(!supabaseClient||serverSession.disabled||mfaChallenge.pending)
     return Promise.resolve(false);
@@ -3537,14 +3586,27 @@ function afterSessionEstablished(session){
   if(serverSession.disabled) return Promise.resolve();
   return checkMfaStepUp().then(function(){
     if(mfaChallenge.pending){ deleteServerSession(); return; }
-    if(session) postSessionToServer(session);
-    else syncSessionToServer();
-    syncSavedStories();
+    var posted=session?postSessionToServer(session):syncSessionToServer();
+    return Promise.resolve(posted).then(function(){ syncSavedStories(); });
   });
 }
 function initSupabase(){
   var cfg=supabaseConfig();
   if(!cfg||!window.supabase||!window.supabase.createClient){
+    /* Aunque falte la librería de cuentas, la sesión puede vivir
+       en la cookie del servidor: se le pregunta a él. */
+    if(!serverSession.bootTried){
+      serverSession.bootTried=true;
+      fetchServerSession().then(function(srv){
+        if(srv.user){
+          serverSession.userOnly=true;
+          supabaseUser=srv.user;
+          touchSessionActivity(true);
+          updateAccountHeader(); renderAccountSession();
+          syncSavedStories();
+        }
+      });
+    }
     updateAccountHeader();
     return null;
   }
@@ -3563,7 +3625,7 @@ function initSupabase(){
       supabaseUser=session?session.user:null;
       if(!supabaseUser){
         mfaChallenge.pending=false; serverSession.userOnly=false;
-        clearSessionActivity();
+        clearSessionActivity(); clearSavedMemory();
       }
       else if(event==="SIGNED_IN") touchSessionActivity(true);
       else if(event==="INITIAL_SESSION"||event==="TOKEN_REFRESHED"){
@@ -3588,26 +3650,15 @@ function initSupabase(){
     }else if(ret&&ret.error){
       establish=Promise.resolve(null);
     }else{
-      /* Al cargar: primero la cookie del servidor; si no hay servidor
-         de sesión o no hay cuenta, lo guardado en este navegador. */
+      /* Al cargar: solo la cookie protegida del servidor. Nada de
+         la cuenta se lee del navegador; las claves antiguas ya se
+         purgaron al cargar la página. */
       establish=fetchServerSession().then(function(srv){
         if(srv.user){
           serverSession.userOnly=true;
           supabaseUser=srv.user;
           updateAccountHeader(); renderAccountSession();
-          return null;
         }
-        var local=null;
-        try{
-          var parsed=JSON.parse(
-            window.localStorage.getItem(AUTH_STORAGE_KEY)||"null");
-          local=parsed&&(parsed.currentSession||parsed);
-        }catch(e){ local=null; }
-        if(!local||!local.access_token||!local.refresh_token)
-          local=legacyLocalSession();
-        if(local) return supabaseClient.auth.setSession({
-          access_token:local.access_token,
-          refresh_token:local.refresh_token});
         return null;
       });
     }
@@ -3629,6 +3680,7 @@ function initSupabase(){
         afterSessionEstablished(session);
       }else if(serverSession.userOnly&&supabaseUser){
         updateAccountHeader(); renderAccountSession();
+        syncSavedStories();
       }
     }).catch(function(err){
       if(ret){
@@ -3659,8 +3711,8 @@ function updateAccountHeader(){
   var savedStatus=document.getElementById("savedAccountStatus");
   if(savedStatus){
     savedStatus.innerHTML=supabaseUser?
-      "Sincronizadas con tu cuenta ("+escHTML(supabaseUser.email||"")+").":
-      'Guardadas en este navegador. <a href="#/cuenta" style="color:var(--fg)">Inicia sesión</a> para sincronizarlas con tu cuenta.';
+      "Guardadas en tu cuenta ("+escHTML(supabaseUser.email||"")+"), en el servidor. Nada se guarda en este navegador.":
+      'Inicia sesión para ver tus historias guardadas: viven en tu cuenta, en el servidor, no en este navegador. <a href="#/cuenta" style="color:var(--fg)">Iniciar sesión</a>';
   }
 }
 function renderAccountSession(){
@@ -3721,53 +3773,14 @@ function renderAccountSession(){
    corregir, sin mostrar datos técnicos y sin revelar si un correo
    tiene cuenta o no. */
 var loginGuard={fails:0,locks:0,lockedUntil:0,timer:null,MAX_FAILS:5,LOCK_STEPS:[60000,300000,900000],lastSendAt:0,lastCaptchaAt:0,magicCooldownUntil:0,cooldownTimer:null};
-/* El contador de intentos fallidos y el bloqueo vigente se guardan
-   en este navegador: recargar la página no los reinicia. Solo se
-   guardan números (nunca correo ni contraseña) y caducan a las
-   24 horas del último fallo si no hay un bloqueo activo. */
-var LOGIN_GUARD_KEY="latelier.loginGuard.v1";
-function persistLoginGuard(){
-  try{ window.localStorage.setItem(LOGIN_GUARD_KEY,JSON.stringify({
-    fails:loginGuard.fails,locks:loginGuard.locks,
-    lockedUntil:loginGuard.lockedUntil,
-    magicCooldownUntil:loginGuard.magicCooldownUntil,
-    updatedAt:Date.now()})); }catch(e){}
-}
+/* El contador de intentos fallidos, el bloqueo vigente y el
+   enfriamiento de envíos viven solo en memoria de esta pestaña:
+   nada se guarda en el navegador. El límite definitivo siempre lo
+   impone el servidor, que cuenta los intentos por su lado. */
 function resetLoginGuard(keepLocks){
   loginGuard.fails=0; loginGuard.lockedUntil=0;
   if(!keepLocks) loginGuard.locks=0;
-  persistLoginGuard();
 }
-(function loadLoginGuard(){
-  var saved=null;
-  try{ saved=JSON.parse(window.localStorage.getItem(LOGIN_GUARD_KEY)||"null"); }catch(e){ saved=null; }
-  if(!saved||typeof saved!=="object") return;
-  var now=Date.now();
-  var fails=Math.floor(Number(saved.fails)),locks=Math.floor(Number(saved.locks));
-  var lockedUntil=Math.floor(Number(saved.lockedUntil)),updatedAt=Math.floor(Number(saved.updatedAt));
-  if(!isFinite(fails)||fails<0) fails=0;
-  if(!isFinite(locks)||locks<0) locks=0;
-  if(!isFinite(lockedUntil)||lockedUntil<0) lockedUntil=0;
-  var savedCooldown=Math.floor(Number(saved.magicCooldownUntil));
-  if(lockedUntil<=now&&!(isFinite(savedCooldown)&&savedCooldown>now)&&
-     (!isFinite(updatedAt)||now-updatedAt>24*60*60*1000)){
-    try{ window.localStorage.removeItem(LOGIN_GUARD_KEY); }catch(e){}
-    return;
-  }
-  loginGuard.fails=Math.min(fails,loginGuard.MAX_FAILS);
-  loginGuard.locks=Math.min(locks,loginGuard.LOCK_STEPS.length);
-  loginGuard.lockedUntil=lockedUntil;
-  var cooldownUntil=Math.floor(Number(saved.magicCooldownUntil));
-  if(isFinite(cooldownUntil)&&cooldownUntil>now)
-    loginGuard.magicCooldownUntil=Math.min(cooldownUntil,now+15*60*1000);
-  if(loginGuard.lockedUntil<=now&&loginGuard.fails>=loginGuard.MAX_FAILS){
-    loginGuard.fails=0; loginGuard.lockedUntil=0; persistLoginGuard();
-  }
-  if(loginGuard.lockedUntil>now)
-    loginGuard.timer=setInterval(updateLockUI,250);
-  if(loginGuard.magicCooldownUntil>now)
-    loginGuard.cooldownTimer=setInterval(updateSendCooldownUI,250);
-})();
 var captchaCode="";
 function newCaptcha(){
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* sin 0/O ni 1/I/L */
@@ -3855,13 +3868,13 @@ function registerLoginFailure(){
     var step=loginGuard.LOCK_STEPS[Math.min(loginGuard.locks,loginGuard.LOCK_STEPS.length-1)];
     loginGuard.locks++;
     loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,Date.now()+step);
-    persistLoginGuard();
+    
     updateLockUI();
     if(loginGuard.timer) clearInterval(loginGuard.timer);
     loginGuard.timer=setInterval(updateLockUI,250);
     return true; /* quedó bloqueado */
   }
-  persistLoginGuard();
+  
   return false;
 }
 function loginIsLocked(showMsg){
@@ -4182,7 +4195,7 @@ function handleAuthError(err,context){
   if(err&&Number(err.retryAfterSec)>0&&context==="password"){
     loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,
       Date.now()+Number(err.retryAfterSec)*1000);
-    persistLoginGuard();
+    
     updateLockUI();
     if(loginGuard.timer) clearInterval(loginGuard.timer);
     loginGuard.timer=setInterval(updateLockUI,250);
@@ -4282,15 +4295,16 @@ function withCaptchaToken(options){
 /* ===== Límite de envíos de enlace: enfriamiento de 60 segundos =====
    Tras enviar un enlace mágico o de confirmación hay que esperar
    60 segundos para pedir otro, con cuenta regresiva visible. El
-   enfriamiento se guarda en este navegador: recargar no lo reinicia.
-   Entrar con contraseña o con Google no espera. */
+   enfriamiento vive solo en memoria de esta pestaña y el servidor
+   impone el suyo por su lado. Entrar con contraseña o con Google
+   no espera. */
 var sendCooldownWasActive=false;
 function magicCooldownRemaining(){
   return Math.max(0,Math.ceil((loginGuard.magicCooldownUntil-Date.now())/1000));
 }
 function startMagicCooldown(seconds){
   loginGuard.magicCooldownUntil=Date.now()+Math.max(60,seconds||60)*1000;
-  persistLoginGuard();
+  
   updateSendCooldownUI();
 }
 function updateSendCooldownUI(){
@@ -4336,10 +4350,10 @@ function syncErrorMessage(err){
   var text=String((err&&err.message)||"").toLowerCase();
   var status=Number(err&&err.status)||0;
   if(status===401||status===403||/jwt|session|refresh token/.test(text))
-    return "Tu sesión venció, así que tus historias no se sincronizaron. Siguen guardadas en este navegador; vuelve a iniciar sesión para sincronizarlas.";
+    return "Tu sesión venció. Vuelve a iniciar sesión para ver tus historias guardadas: están en tu cuenta, en el servidor.";
   if(/fetch|network|load failed/.test(text)||(window.navigator&&navigator.onLine===false))
-    return "Sin conexión por ahora: tus historias siguen guardadas en este navegador, no se perdió nada, y se sincronizarán en tu próximo acceso.";
-  return "Tus historias están guardadas en este navegador, no se perdió nada. La sincronización se reintentará en tu próximo acceso.";
+    return "Sin conexión por ahora: no pudimos cargar tus historias desde el servidor. Revisa tu internet e inténtalo de nuevo; nada se guarda en este navegador.";
+  return "No pudimos cargar tus historias desde el servidor por ahora. Inténtalo de nuevo en unos minutos; siguen guardadas en tu cuenta.";
 }
 
 function renderAccount(){
@@ -4355,11 +4369,11 @@ function renderAccount(){
   window.scrollTo(0,0);
   document.getElementById("accountTitle").focus({preventScroll:true});
 }
-/* Sincronización de «Historias guardadas» con la cuenta. */
-/* Historias guardadas vía servidor (/api/stories): él sabe quién
-   eres por su cookie protegida y nadie más puede ver ni tocar tus
-   historias. Solo si esa ruta no existe aquí (o la sesión es del
-   flujo directo) se sincroniza directo como antes. */
+/* Historias guardadas solo vía servidor (/api/stories): él sabe
+   quién eres por su cookie protegida y nadie más puede ver ni
+   tocar tus historias. Nada se lee ni se escribe en el navegador:
+   la lista en memoria es solo el reflejo de lo que el servidor
+   devolvió, y sin sesión no hay historias que mostrar ni guardar. */
 function storiesFromServerData(data){
   var list=[];
   if(Array.isArray(data)) list=data;
@@ -4374,138 +4388,67 @@ function storiesFromServerData(data){
   });
   return remote;
 }
-function mergeSavedStories(remote){
-  var local=SavedStore.list(), merged=[], seen={};
-  local.forEach(function(x){
-    if(byId[x.id]&&!seen[x.id]){ seen[x.id]=1; merged.push(x); }
-  });
-  Object.keys(remote).forEach(function(id){
-    if(byId[id]&&!seen[id]){
-      seen[id]=1;
-      merged.push({id:id,
-        savedAt:Date.parse(remote[id])||Number(remote[id])||Date.now()});
-    }
-  });
-  merged.sort(function(a,b){ return (b.savedAt||0)-(a.savedAt||0); });
-  SavedStore.replaceAll(merged);
-  return merged;
-}
-function savedSyncDone(status,merged){
+function savedSyncDone(status,items){
   if(status) status.textContent=
-    "Tus historias guardadas están sincronizadas con tu cuenta ("+
-    merged.length+").";
+    "Tus historias guardadas están en tu cuenta, en el servidor ("+
+    items.length+").";
   updateSaveBtn(); updateAccountHeader();
-  if(!savedView.hidden) renderSaved();
+  if(!savedView.hidden) renderSaved(true);
+}
+/* Petición de historias al servidor. Si responde que la sesión no
+   está (401) y el acceso fue directo, se entrega primero la sesión
+   a la cookie del servidor y se reintenta una sola vez. */
+function storiesApi(path,method,body,retried){
+  return serverApi(path,method,body).then(function(res){
+    if(res.status===401&&!retried&&supabaseClient&&
+       !serverSession.userOnly&&!mfaChallenge.pending){
+      return syncSessionToServer().then(function(ok){
+        return ok?storiesApi(path,method,body,true):res;
+      });
+    }
+    return res;
+  });
 }
 function serverSaveStory(id,savedAt){
   var iso=new Date(savedAt||Date.now()).toISOString();
-  return serverApi("/api/stories","POST",
+  return storiesApi("/api/stories","POST",
     {id:id,article_id:id,articleId:id,saved_at:iso,savedAt:iso});
 }
 function serverRemoveStory(id){
-  return serverApi("/api/stories?id="+encodeURIComponent(id),"DELETE",
+  return storiesApi("/api/stories?id="+encodeURIComponent(id),"DELETE",
     {id:id,article_id:id,articleId:id});
 }
+var savedSyncInFlight=false;
 function syncSavedStories(){
-  if(!supabaseUser||mfaChallenge.pending) return;
+  if(!supabaseUser){ clearSavedMemory(); return; }
+  if(mfaChallenge.pending||savedSyncInFlight) return;
+  savedSyncInFlight=true;
   var status=document.getElementById("accountSyncStatus");
-  function directSync(){
-    if(!supabaseClient||!supabaseUser||!supabaseUser.id||
-       serverSession.userOnly){
-      if(status&&serverSession.userOnly) status.textContent=
-        "Tu sesión está guardada de forma protegida en el servidor. "+
-        "Tus historias siguen en este navegador.";
-      return;
-    }
-    supabaseClient.from("saved_stories").select("article_id,saved_at")
-      .eq("user_id",supabaseUser.id)
-      .then(function(res){
-        if(res.error){
-          if(status) status.textContent=syncErrorMessage(res.error);
-          return;
-        }
-        var remote={};
-        (res.data||[]).forEach(function(r){
-          remote[r.article_id]=r.saved_at;
-        });
-        var merged=mergeSavedStories(remote);
-        var toUpload=merged.filter(function(x){ return !remote[x.id]; })
-          .map(function(x){ return {user_id:supabaseUser.id,
-            article_id:x.id,
-            saved_at:new Date(x.savedAt||Date.now()).toISOString()}; });
-        if(toUpload.length){
-          supabaseClient.from("saved_stories")
-            .upsert(toUpload,{onConflict:"user_id,article_id"})
-            .then(function(up){
-              if(up.error){
-                if(status) status.textContent=syncErrorMessage(up.error);
-              }else savedSyncDone(status,merged);
-            }).catch(function(err){
-              if(status) status.textContent=syncErrorMessage(err);
-            });
-        }else savedSyncDone(status,merged);
-      }).catch(function(err){
-        if(status) status.textContent=syncErrorMessage(err);
-      });
-  }
-  serverApi("/api/stories","GET").then(function(res){
-    if(apiUnavailable(res)||!res.ok){ directSync(); return; }
-    var remote=storiesFromServerData(res.data);
-    var merged=mergeSavedStories(remote);
-    var toUpload=merged.filter(function(x){ return !remote[x.id]; });
-    if(!toUpload.length){ savedSyncDone(status,merged); return; }
-    Promise.all(toUpload.map(function(x){
-      return serverSaveStory(x.id,x.savedAt);
-    })).then(function(results){
-      var failed=results.some(function(r){ return !r.ok; });
-      if(failed&&status) status.textContent=syncErrorMessage(
-        {status:results.filter(function(r){ return !r.ok; })[0].status});
-      else savedSyncDone(status,merged);
-    }).catch(function(err){
-      if(status) status.textContent=syncErrorMessage(err);
-    });
-  }).catch(function(){ directSync(); });
-}
-window.__latelierSavedChanged=function(id,nowSaved){
-  if(!supabaseUser) return;
-  function notifyProblem(err){
-    var msg=(nowSaved?
-      "Se guardó en este navegador, pero no se pudo sincronizar con tu cuenta. ":
-      "Se quitó en este navegador, pero no se pudo sincronizar con tu cuenta. ")+
-      syncErrorMessage(err);
+  function fail(err){
+    var msg=syncErrorMessage(err);
+    if(err&&(err.status===401||err.status===403)) clearSavedMemory();
+    if(status) status.textContent=msg;
     var savedStatus=document.getElementById("savedAccountStatus");
-    var readerFeedback=document.getElementById("readerFeedback");
-    if(!savedView.hidden&&savedStatus) savedStatus.textContent=msg;
-    else if(readerFeedback) readerFeedback.textContent=msg;
+    if(savedStatus&&!savedView.hidden) savedStatus.textContent=msg;
+    updateSaveBtn();
   }
-  function directChange(){
-    if(!supabaseClient||!supabaseUser||!supabaseUser.id||
-       serverSession.userOnly){
-      notifyProblem({status:401});
+  storiesApi("/api/stories","GET").then(function(res){
+    savedSyncInFlight=false;
+    if(!supabaseUser) return; /* se cerró la sesión mientras cargaba */
+    if(res.ok){
+      var remote=storiesFromServerData(res.data);
+      SavedStore.replaceAll(Object.keys(remote).map(function(id){
+        return {id:id,savedAt:remote[id]};
+      }));
+      savedSyncDone(status,SavedStore.list());
       return;
     }
-    var request=nowSaved?
-      supabaseClient.from("saved_stories").upsert(
-        {user_id:supabaseUser.id,article_id:id,
-         saved_at:new Date().toISOString()},
-        {onConflict:"user_id,article_id"}):
-      supabaseClient.from("saved_stories").delete()
-        .eq("user_id",supabaseUser.id).eq("article_id",id);
-    request.then(function(res){ if(res.error) notifyProblem(res.error); })
-      .catch(notifyProblem);
-  }
-  var serverRequest=nowSaved?serverSaveStory(id,Date.now()):
-    serverRemoveStory(id);
-  serverRequest.then(function(res){
-    if(res.ok) return;
-    if(apiUnavailable(res)){ directChange(); return; }
-    /* El servidor respondió pero no aceptó: si la sesión es del
-       flujo directo, se intenta directo; si no, se avisa claro. */
-    if(supabaseClient&&supabaseUser&&supabaseUser.id&&
-       !serverSession.userOnly) directChange();
-    else notifyProblem({status:res.status});
-  }).catch(function(){ directChange(); });
-};
+    fail({status:res.status,message:res.network?"network":""});
+  }).catch(function(err){
+    savedSyncInFlight=false;
+    if(supabaseUser) fail(err);
+  });
+}
 document.getElementById("accountCaptchaRefresh").addEventListener("click",function(){
   if(loginIsLocked(true)) return;
   var sinceRefresh=Date.now()-loginGuard.lastCaptchaAt;
@@ -5100,10 +5043,10 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
       mfaChallenge.pending=false; mfaChallenge.factorId=null;
       serverSession.disabled=true; deleteServerSession();
       client.auth.signOut({scope:"local"}).then(function(){
-        supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
+        supabaseUser=null; clearSessionActivity(); clearSavedMemory(); renderAccountSession(); updateSaveBtn();
         accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión y escribe el código vigente de tu app.");
       }).catch(function(){
-        supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
+        supabaseUser=null; clearSessionActivity(); clearSavedMemory(); renderAccountSession(); updateSaveBtn();
         accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión y escribe el código vigente de tu app.");
       });
     }else{
@@ -5124,8 +5067,7 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
     resetLoginGuard(false);
     renderAccountSession();
     refreshMfaState(true);
-    syncSessionToServer();
-    syncSavedStories();
+    syncSessionToServer().then(function(){ syncSavedStories(); });
   }).catch(function(err){
     releaseBtn();
     handleFailure(err);
@@ -5411,7 +5353,7 @@ document.getElementById("passkeyLoginBtn")
       if(Number(err.retryAfterSec)>0){
         loginGuard.lockedUntil=Math.max(loginGuard.lockedUntil,
           Date.now()+Number(err.retryAfterSec)*1000);
-        persistLoginGuard(); updateLockUI();
+         updateLockUI();
         if(loginGuard.timer) clearInterval(loginGuard.timer);
         loginGuard.timer=setInterval(updateLockUI,250);
       }
@@ -5486,7 +5428,7 @@ function performSignOut(scope){
     var allBtn=document.getElementById("signOutAllBtn");
     if(allBtn){ allBtn.disabled=false;
       allBtn.textContent="Cerrar sesión en todos los dispositivos"; }
-    clearSessionActivity(); resetLoginGuard(true);
+    clearSessionActivity(); clearSavedMemory(); resetLoginGuard(true);
     mfaChallenge.pending=false; mfaChallenge.factorId=null;
     resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
@@ -5498,24 +5440,24 @@ function performSignOut(scope){
     serverLogout.then(function(res){
       var serverClosed=!!(res&&res.ok);
       done(global&&!serverClosed?
-        "Sesión cerrada en este navegador. Para cerrar también los demás dispositivos, vuelve a iniciar sesión y usa esta opción de nuevo.":
+        "Sesión cerrada en este dispositivo. Para cerrar también los demás dispositivos, vuelve a iniciar sesión y usa esta opción de nuevo.":
         global?
         "Sesión cerrada en todos los dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.":
-        "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+        "Sesión cerrada. Tus historias siguen guardadas en tu cuenta, en el servidor.");
     });
     return;
   }
   supabaseClient.auth.signOut({scope:global?"global":"local"})
     .then(function(res){
       if(res&&res.error){
-        done("Cerramos tu sesión en este navegador y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Si te preocupa otro dispositivo, vuelve a entrar y cierra la sesión en todos.");
+        done("Cerramos tu sesión en este dispositivo y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Si te preocupa otro dispositivo, vuelve a entrar y cierra la sesión en todos.");
         return;
       }
       done(global?
         "Sesión cerrada en todos los dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.":
-        "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+        "Sesión cerrada. Tus historias siguen guardadas en tu cuenta, en el servidor.");
     }).catch(function(){
-      done("Cerramos tu sesión en este navegador y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Revisa tu conexión si necesitas cerrar también los demás dispositivos.");
+      done("Cerramos tu sesión en este dispositivo y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Revisa tu conexión si necesitas cerrar también los demás dispositivos.");
     });
 }
 document.getElementById("mfaChallengeSignOut").addEventListener("click",function(){
