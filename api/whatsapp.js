@@ -585,23 +585,41 @@ async function saveStory(from, email, article) {
   await dbRequest('POST', 'whatsapp_saved_stories?on_conflict=phone,article_slug', {
     phone: from, email: email || null, article_slug: article.id,
   });
-  // Si el correo tiene cuenta en la revista, también va a su cuenta.
+  // También va a su cuenta de la revista: si el correo aún no tiene
+  // cuenta, se crea, para que la historia aparezca en el sitio.
   if (email && supabaseConfig()) {
     try {
       const cfg = supabaseConfig();
-      const res = await fetch(`${cfg.url}/auth/v1/admin/users?per_page=200`, {
-        headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
-      });
+      const headers = { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` };
+      let res = await fetch(`${cfg.url}/auth/v1/admin/users?per_page=200`, { headers });
+      if (!res.ok) {
+        console.error(`whatsapp: admin users respondió ${res.status}`);
+        res = await fetch(`${cfg.url}/auth/v1/admin/users?per_page=200`, {
+          headers: { apikey: cfg.key },
+        });
+      }
+      let user = null;
       if (res.ok) {
         const data = await res.json();
-        const user = (data.users || []).find((u) => (u.email || '').toLowerCase() === email);
-        if (user) {
-          await dbRequest('POST', 'saved_stories?on_conflict=user_id,article_slug', {
-            user_id: user.id, article_slug: article.id,
-          });
-        }
+        user = (data.users || []).find((u) => (u.email || '').toLowerCase() === email);
       }
-    } catch { /* la copia en WhatsApp ya quedó guardada */ }
+      if (!user) {
+        const created = await fetch(`${cfg.url}/auth/v1/admin/users`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, email_confirm: true }),
+        });
+        if (created.ok) user = await created.json();
+        else console.error(`whatsapp: crear cuenta respondió ${created.status}`);
+      }
+      if (user && user.id) {
+        await dbRequest('POST', 'saved_stories?on_conflict=user_id,article_slug', {
+          user_id: user.id, article_slug: article.id,
+        });
+      }
+    } catch (err) {
+      console.error('whatsapp: no se pudo guardar en la cuenta del sitio');
+    }
   }
 }
 
