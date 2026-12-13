@@ -5867,5 +5867,16 @@ router();
 observeReveals(document);
 
 </script>
+<script>
+/* Protección de la página: sin clic derecho ni ver código fuente. */
+document.addEventListener("contextmenu",function(e){e.preventDefault();});
+document.addEventListener("keydown",function(e){
+  var k=(e.key||"").toLowerCase();
+  if(k==="f12"||((e.ctrlKey||e.metaKey)&&k==="u")||
+     ((e.ctrlKey||e.metaKey)&&e.shiftKey&&["i","j","c"].indexOf(k)>-1)){
+    e.preventDefault();
+  }
+});
+</script>
 </body>
 </html>
