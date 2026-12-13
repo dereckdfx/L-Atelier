@@ -3231,6 +3231,15 @@ function renderSaved(skipSync){
   var mfaPending=typeof mfaChallenge!=="undefined"&&mfaChallenge.pending;
   if(hasUser&&!mfaPending&&!skipSync&&typeof syncSavedStories==="function")
     syncSavedStories();
+  // Actualización en vivo: sin recargar, revisa el servidor cada 5 s
+  // mientras la vista de guardadas está abierta.
+  if(window.__savedLiveTimer) clearInterval(window.__savedLiveTimer);
+  window.__savedLiveTimer=setInterval(function(){
+    if(location.hash.indexOf("guardados")===-1||document.hidden){
+      clearInterval(window.__savedLiveTimer); return;
+    }
+    if(typeof syncSavedStories==="function") syncSavedStories();
+  },5000);
   if(typeof updateAccountHeader==="function") updateAccountHeader();
   var items=(hasUser&&!mfaPending)?
     SavedStore.list().map(function(x){ return byId[x.id]; }).filter(Boolean):[];
