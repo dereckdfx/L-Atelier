@@ -13,11 +13,37 @@ const BLOCKED = [
   /^\/config(\/|$)/i, /^\/backup/i, /\.sql$/i,
 ];
 
+function report(request, kind, detail) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconocida';
+  const dbUrl = process.env.SUPABASE_URL || 'https://mbmjtqtyaxkszsjheaxp.supabase.co';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return;
+  fetch(`${dbUrl}/rest/v1/security_events`, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actor: ip, kind, detail: String(detail).slice(0, 200) }),
+  }).catch(() => {});
+}
+
 export default function middleware(request) {
   const url = new URL(request.url);
   const path = url.pathname;
 
   if (BLOCKED.some((re) => re.test(path))) {
+    report(request, 'ruta_bloqueada', path);
+    return new Response('No encontrado', { status: 404 });
+  }
+
+  // HTML que no existe: el servidor lo detecta, lo reporta a la base
+  // de datos (solo servidor) y responde 404 sin mostrar nada.
+  const KNOWN = [
+    /^\/$/, /^\/index\.html$/, /^\/search(\.html)?$/, /^\/login(\.html)?$/,
+    /^\/article\/[a-z0-9-]+$/, /^\/articulo\/[a-z0-9-]+$/,
+    /^\/categoria\/[a-z0-9-]+$/, /^\/assets\//, /^\/api\//,
+    /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/,
+  ];
+  if (!KNOWN.some((re) => re.test(path))) {
+    report(request, 'ruta_inexistente', path);
     return new Response('No encontrado', { status: 404 });
   }
 
@@ -93,5 +119,5 @@ export default function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/panel', '/panel/:path*', '/api/:path*', '/.env', '/.git/:path*', '/wp-admin/:path*', '/wp-login.php', '/phpmyadmin/:path*'],
+  matcher: ['/((?!_next/static|_next/image).*)'],
 };
