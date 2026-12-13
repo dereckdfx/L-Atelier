@@ -34,6 +34,30 @@ export default function middleware(request) {
     bucket.count += 1;
     buckets.set(ip, bucket);
     if (buckets.size > 5000) buckets.clear();
+    if (bucket.count === LIMIT + 1) {
+      // Se registra en el panel de control (sin esperar respuesta).
+      const url = process.env.SUPABASE_URL || 'https://mbmjtqtyaxkszsjheaxp.supabase.co';
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (key) {
+        fetch(`${url}/rest/v1/security_events`, {
+          method: 'POST',
+          headers: { apikey: key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actor: ip, kind: 'limite_api', detail: path }),
+        }).catch(() => {});
+        fetch(`${url}/rest/v1/blocked_actors?on_conflict=actor`, {
+          method: 'POST',
+          headers: {
+            apikey: key, 'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates',
+          },
+          body: JSON.stringify({
+            actor: ip,
+            reason: 'Sobrecarga automática del sitio',
+            blocked_until: new Date(Date.now() + 3600 * 1000).toISOString(),
+          }),
+        }).catch(() => {});
+      }
+    }
     if (bucket.count > LIMIT) {
       return new Response(
         JSON.stringify({ ok: false, error: 'Demasiadas peticiones. Espere un minuto.' }),

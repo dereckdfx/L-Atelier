@@ -817,6 +817,44 @@ function extractMessages(payload) {
   return messages;
 }
 
+// --- Panel de control: límites y bloqueos por usuario ---
+// Máximo 12 mensajes por minuto y 120 por hora por número. Al
+// pasarse, se registra el evento y se bloquea 1 hora automáticamente.
+const actorBuckets = new Map();
+async function logSecurityEvent(actor, kind, detail) {
+  if (!supabaseConfig()) return;
+  await dbRequest('POST', 'security_events', { actor, kind, detail }).catch(() => {});
+}
+async function actorAllowed(from) {
+  if (supabaseConfig()) {
+    const rows = await dbRequest('GET',
+      `blocked_actors?actor=eq.${encodeURIComponent(from)}&select=blocked_until`).catch(() => null);
+    if (rows && rows[0] && (!rows[0].blocked_until || new Date(rows[0].blocked_until) > new Date())) {
+      return false;
+    }
+  }
+  const now = Date.now();
+  const bucket = actorBuckets.get(from) || { minute: [], hour: [] };
+  bucket.minute = bucket.minute.filter((t) => now - t < 60 * 1000);
+  bucket.hour = bucket.hour.filter((t) => now - t < 3600 * 1000);
+  bucket.minute.push(now);
+  bucket.hour.push(now);
+  actorBuckets.set(from, bucket);
+  if (bucket.minute.length > 12 || bucket.hour.length > 120) {
+    await logSecurityEvent(from, 'limite_whatsapp',
+      `${bucket.minute.length}/min, ${bucket.hour.length}/hora`);
+    if (supabaseConfig()) {
+      await dbRequest('POST', 'blocked_actors?on_conflict=actor', {
+        actor: from,
+        reason: 'Sobrecarga automática de la IA',
+        blocked_until: new Date(now + 3600 * 1000).toISOString(),
+      }).catch(() => {});
+    }
+    return false;
+  }
+  return true;
+}
+
 async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -867,6 +905,7 @@ async function handler(req, res) {
       seenMessageIds.add(message.id);
       if (seenMessageIds.size > 1000) seenMessageIds.clear();
     }
+    if (!(await actorAllowed(message.from))) continue;
     // Visto y «escribiendo…» de inmediato, como una persona real.
     await markReadTyping(message.id);
     let text = message.text;

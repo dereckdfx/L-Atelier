@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel de control — L'Atelier</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#f5f5f5;margin:0;padding:24px}
+  h1{font-size:22px;letter-spacing:.08em}
+  h2{font-size:15px;margin-top:32px;text-transform:uppercase;letter-spacing:.1em;color:#bbb}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{border-bottom:1px solid #333;padding:8px;text-align:left;word-break:break-all}
+  button{background:#fff;color:#000;border:0;padding:6px 12px;cursor:pointer}
+  input{background:#111;color:#fff;border:1px solid #444;padding:8px}
+  .cards{display:flex;gap:12px;flex-wrap:wrap}
+  .card{border:1px solid #333;padding:14px 18px}
+  .card b{font-size:24px;display:block}
+</style>
+</head>
+<body>
+<h1>L'ATELIER — PANEL DE CONTROL</h1>
+<p id="msg">Cargando…</p>
+<div class="cards" id="cards"></div>
+<h2>Bloquear actor (IP o número de WhatsApp)</h2>
+<input id="actor" placeholder="IP o número" size="28">
+<input id="hours" type="number" value="24" min="1" max="720" style="width:80px">
+<button id="blockBtn">Bloquear</button>
+<h2>Actores bloqueados</h2>
+<table id="blocked"></table>
+<h2>Eventos de seguridad</h2>
+<table id="events"></table>
+<h2>Usuarios de WhatsApp recientes</h2>
+<table id="links"></table>
+<script>
+document.addEventListener("contextmenu",function(e){e.preventDefault();});
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function table(id,rows,cols){
+  document.getElementById(id).innerHTML="<tr>"+cols.map(function(c){return "<th>"+esc(c[0])+"</th>";}).join("")+"</tr>"+
+    rows.map(function(r){return "<tr>"+cols.map(function(c){return "<td>"+c[1](r)+"</td>";}).join("")+"</tr>";}).join("");
+}
+async function load(){
+  var r=await fetch("/api/admin",{credentials:"same-origin"});
+  if(!r.ok){document.getElementById("msg").textContent="Acceso denegado. Inicia sesión con la cuenta administradora.";return;}
+  var d=await r.json();
+  document.getElementById("msg").textContent="Actualizado "+new Date().toLocaleTimeString();
+  document.getElementById("cards").innerHTML=Object.keys(d.subscriberCounts).map(function(k){
+    return '<div class="card"><b>'+d.subscriberCounts[k]+"</b>Suscripciones: "+esc(k)+"</div>";
+  }).join("")+'<div class="card"><b>'+d.blocked.length+"</b>Bloqueados</div>"+
+    '<div class="card"><b>'+d.events.length+"</b>Eventos recientes</div>";
+  table("blocked",d.blocked,[["Actor",function(r){return esc(r.actor);}],
+    ["Motivo",function(r){return esc(r.reason);}],
+    ["Hasta",function(r){return esc(r.blocked_until||"permanente");}],
+    ["",function(r){return '<button data-unblock="'+esc(r.actor)+'">Desbloquear</button>';}]]);
+  table("events",d.events,[["Cuándo",function(r){return esc(r.created_at);}],
+    ["Actor",function(r){return esc(r.actor);}],
+    ["Tipo",function(r){return esc(r.kind);}],
+    ["Detalle",function(r){return esc(r.detail);}]]);
+  table("links",d.links,[["Número",function(r){return esc(r.phone);}],
+    ["Correo",function(r){return esc(r.email||"—");}],
+    ["Última actividad",function(r){return esc(r.updated_at);}]]);
+  document.querySelectorAll("[data-unblock]").forEach(function(b){
+    b.onclick=async function(){await act({action:"unblock",actor:b.dataset.unblock});};
+  });
+}
+async function act(body){
+  await fetch("/api/admin",{method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  load();
+}
+document.getElementById("blockBtn").onclick=function(){
+  act({action:"block",actor:document.getElementById("actor").value.trim(),
+       hours:Number(document.getElementById("hours").value)||24});
+};
+load(); setInterval(load,15000);
+</script>
+</body>
+</html>
