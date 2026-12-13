@@ -780,8 +780,9 @@ body.account-mode #headerSpacer{display:none}
 
 /* ===== Buscar en L'Atelier (#/search) POV referencia ===== */
 .search-page{padding:0 0 20px}
-.search-ad-top{display:block;width:100%;background:var(--soft)}
-.search-ad-top img{width:100%;height:clamp(150px,30vw,380px);object-fit:cover;object-position:center}
+/* El banner de Search usa la misma estructura .ad-banner/.ad-link
+   que portada y categorías: centrado, máximo 970×250, nunca a
+   todo el ancho de la pantalla. */
 .search-inner{max-width:1280px;margin:0 auto;padding:0 clamp(20px,4vw,54px)}
 .search-page h1{font-family:var(--serif);font-weight:500;font-size:clamp(2.6rem,6.2vw,4.9rem);line-height:1.08;text-align:center;margin:clamp(44px,7vw,84px) 0 0;letter-spacing:.005em}
 .search-rule{border-top:1px solid var(--fg);margin:clamp(34px,5vw,58px) 0 0}
@@ -822,16 +823,12 @@ body.account-mode #headerSpacer{display:none}
   .search-filter{width:100%;justify-content:space-between}
   .search-filter select{flex:1;min-width:0}
   .search-grid{grid-template-columns:1fr;gap:38px;padding-top:34px}
-  .search-ad-top img{height:170px}
 }
 
 /* Publicidad: banner real de Van Cleef & Arpels, sin recortes que lo disfracen */
 .article-ad-link{background:transparent;padding-bottom:0}
 .article-ad-link img{aspect-ratio:auto;height:auto;object-fit:contain;object-position:center}
 .search-ad-card img{aspect-ratio:auto;height:auto;object-fit:contain}
-.search-ad-top img{height:auto;aspect-ratio:1940/500;object-fit:cover}
-@media (max-width:620px){.search-ad-top img{height:170px;aspect-ratio:auto;object-position:18% center}}
-.search-ad-label{text-align:center;padding:14px 0 0;margin:0}
 </style>
 </head>
 <body>
@@ -1015,10 +1012,12 @@ body.account-mode #headerSpacer{display:none}
 
 <!-- Página de búsqueda independiente: ruta #/search?q=...&sort=... -->
 <section class="search-page" id="searchView" hidden aria-labelledby="searchPageTitle">
-  <p class="ad-label search-ad-label">Publicidad</p>
-  <a class="search-ad-top" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html" target="_blank" rel="noopener sponsored" aria-label="Publicidad: Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-    <img src="assets/img-1.svg" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
-  </a>
+  <section class="ad-banner ad-banner-top" aria-label="Publicidad">
+    <p class="ad-label">Publicidad</p>
+    <a class="ad-link search-ad-top" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html" target="_blank" rel="noopener sponsored" aria-label="Publicidad: Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
+      <img src="assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
+    </a>
+  </section>
   <div class="search-inner">
     <h1 id="searchPageTitle">Buscar en L’Atelier</h1>
     <div class="search-rule" aria-hidden="true"></div>
