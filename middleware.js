@@ -9,7 +9,7 @@ const WINDOW_MS = 60 * 1000;
 
 const BLOCKED = [
   /^\/\.env/i, /^\/\.git/i, /^\/wp-/i, /^\/wordpress/i,
-  /^\/phpmyadmin/i, /^\/admin(\/|$)/i, /\.php$/i,
+  /^\/phpmyadmin/i, /^\/admin(\/|$)/i, /^\/panel(\/|$)/i, /^\/api\/admin(\/|$)/i, /\.php$/i,
   /^\/config(\/|$)/i, /^\/backup/i, /\.sql$/i,
 ];
 
@@ -93,5 +93,5 @@ export default function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/api/:path*', '/.env', '/.git/:path*', '/wp-admin/:path*', '/wp-login.php', '/phpmyadmin/:path*'],
+  matcher: ['/panel', '/panel/:path*', '/api/:path*', '/.env', '/.git/:path*', '/wp-admin/:path*', '/wp-login.php', '/phpmyadmin/:path*'],
 };
