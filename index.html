@@ -721,6 +721,61 @@ body.account-mode #headerSpacer{display:none}
 .legal-block{border:1px solid var(--line);padding:28px clamp(20px,4vw,36px);margin-top:52px}
 .legal-block h2{margin-top:0}
 .legal-block p:last-child{margin-bottom:0}
+
+/* ===== Categorías como la referencia de Dereck (PC) =====
+   Debajo del header: banner de Van Cleef & Arpels centrado, título
+   de la categoría enorme en serif centrado, descripción corta
+   centrada, fila de newsletter con botón negro y cuadrícula
+   editorial llena de artículos recientes: foto grande central
+   destacada y tarjetas a los lados con foto, categoría en
+   mayúsculas, titular, «Por [autor]» y fecha. */
+#categoryView{max-width:1440px;padding:18px clamp(20px,3.5vw,56px) 20px}
+.cat-ad{margin:0 auto}
+.cat-head{text-align:center;padding:54px 20px 0}
+#categoryView h1{font-family:var(--serif);font-weight:500;font-size:clamp(3.4rem,6.5vw,5.6rem);line-height:1.05;letter-spacing:0;text-transform:none}
+#categoryView h1:focus{outline:none}
+#categoryView .dek{font-family:var(--sans);font-style:normal;font-weight:300;font-size:1rem;line-height:1.65;color:var(--ink);max-width:680px;margin:26px auto 0}
+.cat-newsletter{display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap;margin-top:56px;padding:0 20px}
+.cat-newsletter p{margin:0;font-size:1rem;font-weight:300}
+.cat-newsletter .btn{background:var(--fg);color:var(--bg);border-color:var(--fg);padding:15px 26px;font-size:.72rem;letter-spacing:.18em}
+.cat-recent-head{border-bottom:2px solid var(--fg);padding-bottom:10px;margin:64px 0 34px}
+.cat-recent-head h2{font-family:var(--sans);font-weight:500;font-size:.9rem;letter-spacing:.22em;text-transform:uppercase}
+.cat-hero-grid{display:grid;grid-template-columns:1fr 1.85fr 1fr;gap:44px 40px;align-items:start}
+.cat-card{display:block;text-decoration:none;color:inherit}
+.cat-card .ph{display:block;overflow:hidden}
+.cat-card img{width:100%;aspect-ratio:4/3.1;object-fit:cover;object-position:top center}
+.cat-card .kicker{margin:18px 0 8px;font-size:.72rem;font-weight:500;letter-spacing:.2em}
+.cat-card h3{font-family:var(--sans);font-weight:500;font-size:1.18rem;line-height:1.4;letter-spacing:-.01em}
+.cat-card:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.cat-card .cat-author{font-size:.72rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;margin:16px 0 4px}
+.cat-card .cat-date{color:var(--muted);font-size:.92rem;font-weight:300;margin:0}
+.cat-featured{grid-column:2;grid-row:1/3}
+.cat-featured img{aspect-ratio:4/4.55}
+.cat-featured h3{font-size:clamp(1.5rem,2.4vw,2.1rem);line-height:1.3}
+.cat-side-a{grid-column:1;grid-row:1}
+.cat-side-b{grid-column:3;grid-row:1}
+.cat-side-c{grid-column:1;grid-row:2}
+.cat-side-d{grid-column:3;grid-row:2}
+.cat-more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:52px 40px;margin-top:56px}
+.cat-archive-head{margin-top:76px}
+@media (max-width:1023px){
+  .cat-hero-grid{grid-template-columns:1fr 1fr;gap:40px 32px}
+  .cat-featured{grid-column:1/-1;grid-row:auto}
+  .cat-featured img{aspect-ratio:16/10}
+  .cat-side-a,.cat-side-b,.cat-side-c,.cat-side-d{grid-column:auto;grid-row:auto}
+  .cat-more-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:620px){
+  #categoryView{padding:12px 20px 20px}
+  .cat-head{padding-top:38px}
+  #categoryView h1{font-size:clamp(2.9rem,14vw,4rem)}
+  .cat-newsletter{flex-direction:column;gap:18px;text-align:center;margin-top:40px}
+  .cat-newsletter .btn{width:min(100%,340px)}
+  .cat-recent-head{margin:48px 0 28px}
+  .cat-hero-grid,.cat-more-grid{grid-template-columns:1fr;gap:44px}
+  .cat-featured img{aspect-ratio:4/4.2}
+  .cat-more-grid{margin-top:44px}
+}
 </style>
 </head>
 <body>
@@ -951,10 +1006,20 @@ body.account-mode #headerSpacer{display:none}
 
 <!-- Página propia de cada categoría: ruta #/categoria/<slug> -->
 <section class="page-view" id="categoryView" hidden aria-labelledby="catTitle">
-  <a class="back-link" href="#/">&larr; Volver a la portada</a>
-  <p class="kicker" id="catKicker" style="margin-top:18px">Sección · L’Atelier</p>
-  <h1 id="catTitle" tabindex="-1"></h1>
-  <p class="dek" id="catDek"></p>
+  <!-- Banner de Van Cleef & Arpels bajo el header y sobre el título -->
+  <section class="ad-banner cat-ad" aria-label="Publicidad">
+    <a class="ad-link" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html?utm_source=latelier&amp;utm_medium=DIS&amp;utm_campaign=A-VCAMX-MX-PROL-JEWX-2_BUTTERFLIES-FY27-DIAMOND_BREEZE--VOGUE_970X250&amp;utm_content=A-AW-CPM-PR-DIR-LXA--3RD_PPS-VOGUE-ROC-MUL-HREC-970X250-VCA784-ES-DIS-PXCC--RICXAC189WK&amp;dclid=CjgKEAiA_vPYBhC_3cKxicyIyXUSJADkxSY4Y-sYLlH0oLZUGq3ut-e0DKXB1wP9QGIFFyVKNJ3R3vD_BwE&amp;gad_source=7&amp;gad_campaignid=24389240633" target="_blank" rel="noopener sponsored" aria-label="Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
+      <img src="assets/img-0.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
+    </a>
+  </section>
+  <div class="cat-head">
+    <h1 id="catTitle" tabindex="-1"></h1>
+    <p class="dek" id="catDek"></p>
+  </div>
+  <div class="cat-newsletter">
+    <p>Suscríbete a nuestra newsletter para recibir lo mejor de L’Atelier en tu correo electrónico.</p>
+    <a class="btn" href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=categoria-newsletter" target="_blank" rel="noopener">Registrarme</a>
+  </div>
   <div id="catBody"></div>
   <a class="back-link" href="#/" style="margin-top:40px">&larr; Volver a la portada</a>
 </section>
@@ -1878,14 +1943,14 @@ ARTICLES.forEach(function(a){ byId[a.id]=a; });
 
 /* ===== Categorías: cada una en su propia página (#/categoria/<slug>) ===== */
 var CATEGORIES=[
- {slug:"moda",name:"Moda",dek:"Moda de lujo de todos los tiempos: siluetas, diseñadores y las prendas que cambiaron el guardarropa."},
- {slug:"pasarela",name:"Pasarela",dek:"Desfiles y colecciones que hicieron historia, del New Look de 1947 a las pasarelas de destino de hoy."},
- {slug:"belleza",name:"Belleza",dek:"Perfume, maquillaje y piel: la belleza como oficio, ritual e industria, de Chanel Nº 5 a Fenty."},
- {slug:"cultura",name:"Cultura",dek:"Arte, cine, revistas y las ideas que visten cada época."},
- {slug:"celebridades",name:"Celebridades",dek:"Galas, alfombra roja y las figuras que convirtieron un vestido en acontecimiento."},
- {slug:"estilo-de-vida",name:"Estilo de vida",dek:"Viajes, hoteles, fragancias y la vida bien vivida con criterio."},
- {slug:"compras",name:"Compras",dek:"La Selección: bolsos icónicos, alta joyería y piezas de inversión con historia."},
- {slug:"el-taller",name:"El Taller",dek:"Detrás de cada maison: directores creativos, oficios y el negocio del lujo."}
+ {slug:"moda",name:"Moda",dek:"Tendencias, siluetas y qué llevar esta temporada. Los diseñadores del momento y las colecciones que marcan el guardarropa, con criterio y sin ruido."},
+ {slug:"pasarela",name:"Pasarela",dek:"Los desfiles de la temporada, casa por casa: colecciones, debuts y escenarios que convierten una pasarela en acontecimiento."},
+ {slug:"belleza",name:"Belleza",dek:"Piel, maquillaje y fragancia con oficio: rituales, fórmulas y las firmas que definen la belleza de lujo hoy."},
+ {slug:"cultura",name:"Cultura",dek:"Arte, cine, fotografía y las ideas que visten cada época, contadas desde la mirada de L’Atelier."},
+ {slug:"celebridades",name:"Celebridades",dek:"Alfombra roja, galas y las figuras que convierten un vestido en historia: quién llevó qué, y por qué importa."},
+ {slug:"estilo-de-vida",name:"Estilo de vida",dek:"Hoteles, viajes, fragancias y mesas bien puestas: la vida bien vivida, elegida con criterio."},
+ {slug:"compras",name:"Compras",dek:"La Selección de L’Atelier: bolsos icónicos, alta joyería y piezas de inversión que vale la pena guardar."},
+ {slug:"el-taller",name:"El Taller",dek:"Detrás de cada maison: directores creativos, oficios, nombramientos y el negocio que sostiene al lujo."}
 ];
 function catBySlug(slug){ for(var i=0;i<CATEGORIES.length;i++) if(CATEGORIES[i].slug===slug) return CATEGORIES[i]; return null; }
 function catSlug(name){ for(var i=0;i<CATEGORIES.length;i++) if(CATEGORIES[i].name===name) return CATEGORIES[i].slug; return "moda"; }
@@ -2096,6 +2161,45 @@ function showHome(){
   stopAudio(); hideAllViews(); homeView.hidden=false; currentId=null;
   document.title=HOME_TITLE; fadeIn(homeView);
 }
+/* Fecha real del artículo, leída de su firma («Por … · 12 de diciembre
+   de 2026»), para ordenar lo reciente primero. */
+function articleDate(a){
+  var meses={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11,
+    ene:0,feb:1,mar:2,abr:3,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11};
+  var t=(a.by||"").toLowerCase();
+  var m=t.match(/(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})/);
+  if(m&&meses[m[2]]!==undefined) return new Date(+m[3],meses[m[2]],+m[1]).getTime();
+  m=t.match(/([a-záéíóú]+)\s+de\s+(\d{4})/);
+  if(m&&meses[m[1]]!==undefined) return new Date(+m[2],meses[m[1]],1).getTime();
+  m=t.match(/(\d{1,2})\s+([a-záéíóú]{3})\.?\s+(\d{4})/);
+  if(m&&meses[m[2]]!==undefined) return new Date(+m[3],meses[m[2]],+m[1]).getTime();
+  return new Date(a.year||2026,0,1).getTime();
+}
+function byRecent(a,b){ return articleDate(b)-articleDate(a) || b.year-a.year; }
+/* Secciones afines para completar la cuadrícula reciente de una
+   categoría con pocos artículos propios, sin repetir ninguno. */
+var CAT_AFFINITY={
+  "Moda":["Pasarela","Celebridades","Compras","El Taller","Belleza","Cultura","Estilo de vida"],
+  "Pasarela":["Moda","El Taller","Celebridades","Cultura","Compras","Belleza","Estilo de vida"],
+  "Belleza":["Compras","Estilo de vida","Celebridades","Moda","Cultura","Pasarela","El Taller"],
+  "Cultura":["Celebridades","Moda","El Taller","Pasarela","Estilo de vida","Belleza","Compras"],
+  "Celebridades":["Moda","Cultura","Belleza","Pasarela","Estilo de vida","Compras","El Taller"],
+  "Estilo de vida":["Belleza","Compras","Cultura","Celebridades","Moda","Pasarela","El Taller"],
+  "Compras":["Moda","Belleza","Estilo de vida","El Taller","Celebridades","Pasarela","Cultura"],
+  "El Taller":["Pasarela","Moda","Compras","Cultura","Celebridades","Belleza","Estilo de vida"]
+};
+function catCard(a,cls){
+  var parts=(a.by||"").split("·").map(function(x){return x.trim();});
+  var author=(parts[0]||"Redacción de L’Atelier").replace(/^Por\s+/i,"");
+  var fecha=parts[1]||String(a.year);
+  var card=document.createElement("a");
+  card.className="cat-card reveal"+(cls?" "+cls:"");
+  card.href="#/article/"+a.id;
+  card.innerHTML='<span class="ph"><img src="'+a.img+'" alt="'+a.alt+'" loading="lazy"></span>'+
+    '<p class="kicker">'+a.sec+'</p><h3>'+a.title+'</h3>'+
+    '<p class="cat-author">Por '+author+'</p><p class="cat-date">'+fecha+'</p>';
+  return card;
+}
 function renderCategory(slug){
   stopAudio();
   var c=catBySlug(slug);
@@ -2109,34 +2213,59 @@ function renderCategory(slug){
   document.getElementById("catTitle").textContent=c.name;
   document.getElementById("catDek").textContent=c.dek;
   document.title=c.name+" — L’Atelier";
-  var list=ARTICLES.filter(function(a){ return a.sec===c.name; })
-    .sort(function(a,b){ return b.year-a.year; });
   var body=document.getElementById("catBody"); body.innerHTML="";
+  /* Cuadrícula llena de artículos recientes: primero los de la
+     categoría, recientes primero; si son pocos, se completa con
+     artículos afines recientes de otras secciones, sin repetir.
+     Cada tarjeta lleva su propia categoría en mayúsculas. */
+  var own=ARTICLES.filter(function(a){ return !a.archive&&a.sec===c.name; }).sort(byRecent);
+  var seen={}; own.forEach(function(a){ seen[a.id]=true; });
+  var affinity=CAT_AFFINITY[c.name]||[];
+  var related=ARTICLES.filter(function(a){ return !a.archive&&!seen[a.id]; })
+    .sort(function(a,b){
+      var d=affinity.indexOf(a.sec)-affinity.indexOf(b.sec);
+      return d!==0?d:byRecent(a,b);
+    });
+  var recent=own.concat(related).slice(0,14);
+  var head=document.createElement("div"); head.className="cat-recent-head reveal";
+  head.innerHTML="<h2>Lo reciente en "+c.name+"</h2>";
+  body.appendChild(head);
+  if(recent.length){
+    var hero=document.createElement("div"); hero.className="cat-hero-grid";
+    var sideCls=["cat-side-a","cat-side-b","cat-side-c","cat-side-d"];
+    hero.appendChild(catCard(recent[0],"cat-featured"));
+    recent.slice(1,5).forEach(function(a,i){ hero.appendChild(catCard(a,sideCls[i])); });
+    body.appendChild(hero);
+    if(recent.length>5){
+      var more=document.createElement("div"); more.className="cat-more-grid";
+      recent.slice(5).forEach(function(a){ more.appendChild(catCard(a)); });
+      body.appendChild(more);
+    }
+  }
   if(slug==="pasarela"){
-    var v=document.createElement("div"); v.className="reveal"; v.style.marginTop="36px";
+    var v=document.createElement("div"); v.className="reveal"; v.style.marginTop="56px";
     v.innerHTML='<video class="video-el" controls preload="metadata" poster="assets/img-16.svg" aria-label="Video editorial: pasarela de alta costura en un palacio renacentista"><source src="" type="video/mp4"></video>'+
       '<p class="byline">Video editorial de L’Atelier · Recreación ilustrativa, no metraje de desfile</p>';
     body.appendChild(v);
   }
-  if(list.length){
-    var lead=list[0];
-    var leadEl=document.createElement("div"); leadEl.className="page-lead reveal";
-    leadEl.innerHTML='<a class="story big" href="#/article/'+lead.id+'"><span class="ph"><img src="'+lead.img+'" alt="'+lead.alt+'"></span></a>'+
-      '<div><p class="kicker">'+lead.sec+' · '+lead.year+'</p><h2><a href="#/article/'+lead.id+'" style="text-decoration:none">'+lead.title+'</a></h2>'+
-      '<p style="color:var(--muted)">'+lead.dek+'</p><p class="byline">'+lead.by+'</p>'+
-      '<p style="margin-top:18px"><a class="btn ghost" href="#/article/'+lead.id+'">Leer el artículo</a></p></div>';
-    body.appendChild(leadEl);
+  /* El archivo histórico de la categoría sigue debajo, por décadas. */
+  var archive=ARTICLES.filter(function(a){ return a.archive&&a.sec===c.name; })
+    .sort(function(a,b){ return b.year-a.year; });
+  if(archive.length){
+    var ahead=document.createElement("div"); ahead.className="cat-recent-head cat-archive-head reveal";
+    ahead.innerHTML="<h2>Del archivo de "+c.name+"</h2>";
+    body.appendChild(ahead);
+    var byDecade={};
+    archive.forEach(function(a){ var d=decadeOf(a.year); (byDecade[d]=byDecade[d]||[]).push(a); });
+    Object.keys(byDecade).sort().reverse().forEach(function(d){
+      var dhead=document.createElement("div"); dhead.className="decade-head reveal";
+      dhead.innerHTML='<h2>Años '+d+'</h2><span>'+byDecade[d].length+(byDecade[d].length===1?" artículo":" artículos")+'</span>';
+      body.appendChild(dhead);
+      var grid=document.createElement("div"); grid.className="cards";
+      byDecade[d].forEach(function(a){ grid.appendChild(makeCard(a)); });
+      body.appendChild(grid);
+    });
   }
-  var byDecade={};
-  list.slice(1).forEach(function(a){ var d=decadeOf(a.year); (byDecade[d]=byDecade[d]||[]).push(a); });
-  Object.keys(byDecade).sort().reverse().forEach(function(d){
-    var head=document.createElement("div"); head.className="decade-head reveal";
-    head.innerHTML='<h2>Años '+d+'</h2><span>'+byDecade[d].length+(byDecade[d].length===1?" artículo":" artículos")+'</span>';
-    body.appendChild(head);
-    var grid=document.createElement("div"); grid.className="cards";
-    byDecade[d].forEach(function(a){ grid.appendChild(makeCard(a)); });
-    body.appendChild(grid);
-  });
   window.scrollTo(0,0); observeReveals(categoryView);
   document.getElementById("catTitle").focus({preventScroll:true});
 }
