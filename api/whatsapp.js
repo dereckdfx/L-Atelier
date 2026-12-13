@@ -816,7 +816,7 @@ function extractMessages(payload) {
         }
         if (media && !/^[A-Za-z0-9_-]{1,80}$/.test(String(media.id))) media = null;
         messages.push({
-          id: /^[A-Za-z0-9._-]{1,80}$/.test(String(message.id || '')) ? message.id : null,
+          id: /^[A-Za-z0-9._=-]{1,160}$/.test(String(message.id || '')) ? message.id : null,
           from: message.from,
           text: String(text || '').slice(0, 2000),
           media,
