@@ -1420,11 +1420,6 @@ body.account-mode{padding-bottom:0}
       </div>
       <button class="account-submit" id="accountSubmit" type="submit">Continuar con correo</button>
       <p class="send-cooldown" id="sendCooldown" aria-live="polite" hidden></p>
-      <div id="otpCodeWrap" hidden>
-        <p class="captcha-help">Si tu correo trae código de verificación, escríbelo aquí para entrar. Solo quien abre tu correo puede verlo.</p>
-        <input id="otpCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Código de verificación" style="width:100%;padding:12px;border:1px solid currentColor;background:transparent;color:inherit;text-align:center;letter-spacing:.3em;font-size:18px">
-        <button class="account-submit" id="otpVerifyBtn" type="button" style="margin-top:10px">Entrar con el código</button>
-      </div>
       <button class="account-alt" id="accountPasswordToggle" type="button">Prefiero usar contraseña</button>
       <button class="account-alt" id="accountSignUp" type="button" hidden>Crear cuenta con contraseña</button>
       <p class="account-feedback" id="accountFeedback" aria-live="polite"></p>
@@ -5264,23 +5259,6 @@ document.getElementById("accountSignUp").addEventListener("click",function(){
       establishFromServer(data).then(function(){ finish(null,okMsg); });
     }else finish(null,okMsg);
   }).catch(function(){ finish({latKind:"network"}); });
-});
-document.getElementById("otpVerifyBtn").addEventListener("click",async function(){
-  var email=(document.getElementById("accountEmailInput")||{}).value||"";
-  var token=(document.getElementById("otpCodeInput")||{}).value||"";
-  var fb=document.getElementById("accountFeedback");
-  try{
-    var r=await fetch("/api/auth",{method:"POST",credentials:"same-origin",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action:"otp_verify",email:email.trim(),token:token.trim()})});
-    var d=await r.json().catch(function(){return{};});
-    if(r.ok&&d.ok){ if(fb) fb.textContent=d.message||"Ya estás en tu cuenta."; location.hash="#/cuenta"; location.reload(); }
-    else if(fb) fb.textContent=d.message||"Ese código no es válido o ya venció.";
-  }catch(e){ if(fb) fb.textContent="No pudimos verificar el código. Inténtalo de nuevo."; }
-});
-var _otpShow=document.getElementById("accountSubmit");
-if(_otpShow) _otpShow.addEventListener("click",function(){
-  setTimeout(function(){var w=document.getElementById("otpCodeWrap"); if(w) w.hidden=false;},800);
 });
 document.getElementById("accountPasswordToggle").addEventListener("click",function(){
   accountPasswordMode=!accountPasswordMode;
