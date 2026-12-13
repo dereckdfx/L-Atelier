@@ -834,31 +834,40 @@ body.account-mode{padding-bottom:0}
 .account-split{display:grid;grid-template-columns:44% 56%;min-height:100dvh}
 .account-photo{position:sticky;top:0;height:100dvh;overflow:hidden;background:var(--soft)}
 .account-photo img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
-.account-panel{display:flex;flex-direction:column;padding:34px clamp(24px,5vw,72px) 40px;position:relative}
-.account-panel .account-masthead{padding:26px 0 8px}
-.account-panel .account-masthead .logo{font-size:clamp(2rem,3.4vw,3rem)}
-.account-panel .account-back{left:0;top:8px}
-.account-panel .account-inner{width:100%;max-width:540px;margin:0 auto;padding:0;display:flex;flex-direction:column;flex:1}
-.account-panel .account-inner h1{text-align:left;font-weight:400;font-size:clamp(1.9rem,3.2vw,2.75rem);margin:38px 0 22px}
+.account-panel{display:flex;flex-direction:column;padding:28px clamp(24px,5vw,72px) 32px;position:relative}
+.account-panel .account-masthead{padding:18px 0 4px}
+.account-panel .account-masthead .logo{font-size:clamp(1.55rem,2.1vw,1.95rem)}
+.account-panel .account-back{left:0;top:4px;font-size:.68rem}
+.account-panel .account-inner{width:100%;max-width:520px;margin:0 auto;padding:0;display:flex;flex-direction:column;flex:1}
+.account-panel .account-inner h1{text-align:left;font-weight:400;font-size:clamp(1.55rem,2.3vw,2rem);line-height:1.22;margin:34px 0 16px}
 .account-panel .account-inner h1:focus{outline:none}
-.account-panel .account-legal{text-align:left;font-size:.98rem;margin:0 0 34px}
+.account-panel .account-legal{text-align:left;font-size:.86rem;line-height:1.6;margin:0 0 28px}
 .account-panel .account-legal a{text-decoration:underline;text-underline-offset:3px}
-.account-panel .account-form input{height:58px;margin-bottom:16px}
-.account-panel .account-submit{min-height:58px;background:var(--fg);color:var(--bg)}
+.account-panel .account-form label{font-size:.86rem;margin:0 0 8px}
+.account-panel .account-form input{height:48px;font-size:.95rem;padding:0 14px;margin-bottom:14px}
+.account-panel .account-submit{min-height:50px;background:var(--fg);color:var(--bg);font-size:.8rem;letter-spacing:.18em}
+.account-panel .account-alt{font-size:.84rem;margin-top:12px}
+.account-panel .account-divider{margin:22px 0;font-size:.85rem}
 .account-panel .account-feedback{text-align:left}
-.account-panel .oauth-btn{min-height:76px}
-.oauth-btn svg{width:26px;height:26px;display:block}
-.account-cookies{margin-top:auto;padding-top:56px}
-.account-cookies button{background:none;border:0;padding:8px 0;color:var(--muted);font-size:.92rem;text-decoration:underline;text-underline-offset:4px}
-.account-cookies p{color:var(--muted);font-size:.9rem;line-height:1.6;margin:8px 0 0;max-width:480px}
+.account-panel .oauth-grid{gap:10px}
+.account-panel .oauth-btn{min-height:60px;font-size:.72rem;gap:6px;padding:10px 4px}
+.oauth-btn svg{width:21px;height:21px;display:block}
+.account-cookies{margin-top:auto;padding-top:48px}
+.account-cookies button{background:none;border:0;padding:8px 0;color:var(--muted);font-size:.84rem;text-decoration:underline;text-underline-offset:4px}
+.account-cookies p{color:var(--muted);font-size:.84rem;line-height:1.6;margin:8px 0 0;max-width:460px}
+/* Aviso del formulario: junto al botón, siempre visible */
+.account-feedback{margin:16px 0 0;font-size:.9rem;line-height:1.55;min-height:0}
+.account-feedback:empty{display:none}
+.account-feedback:not(:empty){border:1px solid var(--fg);padding:12px 14px}
+.account-feedback[data-kind="ok"]{background:var(--fg);color:var(--bg)}
 /* Captcha visual generado en el cliente + bloqueo por intentos */
-.captcha-block{margin:2px 0 18px}
-.captcha-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
-.captcha-canvas{width:180px;height:56px;border:1px solid var(--line);background:var(--soft);flex:none}
-.captcha-refresh{background:none;border:0;color:var(--fg);font-size:.85rem;text-decoration:underline;text-underline-offset:4px;padding:8px 2px}
-.captcha-help{color:var(--muted);font-size:.85rem;margin:0 0 12px;line-height:1.5}
-.account-form input.captcha-input{text-transform:uppercase;letter-spacing:.32em;margin-bottom:0}
-.account-lock{border:1px solid var(--fg);padding:14px 16px;margin:0 0 18px;font-size:.95rem;line-height:1.55}
+.captcha-block{margin:2px 0 16px}
+.captcha-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.captcha-canvas{width:164px;height:50px;border:1px solid var(--line);background:var(--soft);flex:none}
+.captcha-refresh{background:none;border:0;color:var(--fg);font-size:.82rem;text-decoration:underline;text-underline-offset:4px;padding:8px 2px}
+.captcha-help{color:var(--muted);font-size:.82rem;margin:0 0 10px;line-height:1.5}
+.account-form input.captcha-input{text-transform:uppercase;letter-spacing:.3em;margin-bottom:0}
+.account-lock{border:1px solid var(--fg);padding:12px 14px;margin:0 0 16px;font-size:.9rem;line-height:1.55}
 .account-lock strong{display:block;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;margin-bottom:4px}
 .hp-field{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 .mast-login-text{font-size:.82rem;font-weight:400;letter-spacing:.2em;text-transform:uppercase;text-decoration:none;white-space:nowrap;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
@@ -1233,7 +1242,7 @@ body.account-mode{padding-bottom:0}
         <input id="accountPasswordInput" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="Tu contraseña">
       </div>
       <!-- Campo trampa anti-bots: las personas no lo ven ni lo llenan -->
-      <input class="hp-field" id="accountHoneypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input class="hp-field" id="accountHoneypot" type="text" name="latelier_hp_x9" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="captcha-block">
         <label for="accountCaptchaInput">Verificación de seguridad</label>
         <p class="captcha-help">Escribe el código de la imagen para continuar. Si no se lee bien, pide uno nuevo.</p>
@@ -1241,11 +1250,12 @@ body.account-mode{padding-bottom:0}
           <canvas class="captcha-canvas" id="accountCaptchaCanvas" width="360" height="112" role="img" aria-label="Imagen con un código de verificación de 5 caracteres"></canvas>
           <button class="captcha-refresh" id="accountCaptchaRefresh" type="button">&#8635; Nuevo código</button>
         </div>
-        <input class="captcha-input" id="accountCaptchaInput" type="text" name="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="Código" required>
+        <input class="captcha-input" id="accountCaptchaInput" type="text" name="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Código" required>
       </div>
       <button class="account-submit" id="accountSubmit" type="submit">Continuar con correo</button>
       <button class="account-alt" id="accountPasswordToggle" type="button">Prefiero usar contraseña</button>
       <button class="account-alt" id="accountSignUp" type="button" hidden>Crear cuenta con contraseña</button>
+      <p class="account-feedback" id="accountFeedback" aria-live="polite"></p>
     </form>
 
     <div class="account-divider" aria-hidden="true"><span>o</span></div>
@@ -1260,8 +1270,6 @@ body.account-mode{padding-bottom:0}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.332l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
         Facebook</button>
     </div>
-    <p class="account-feedback" id="accountFeedback" aria-live="polite"></p>
-
 
     <div class="account-cookies">
       <button type="button" id="cookiePrefsBtn" aria-expanded="false" aria-controls="cookiePrefsText">Administrar preferencias de cookies</button>
@@ -3044,12 +3052,17 @@ function supabaseConfig(){
   var c=window.LATELIER_SUPABASE||{};
   return (c.url&&c.anonKey&&/^https:\/\//.test(c.url))?c:null;
 }
-function accountFeedback(msg){
-  document.getElementById("accountFeedback").textContent=msg||"";
+function accountFeedback(msg,kind){
+  var el=document.getElementById("accountFeedback");
+  el.textContent=msg||"";
+  if(kind) el.setAttribute("data-kind",kind); else el.removeAttribute("data-kind");
+  if(msg&&el.scrollIntoView) el.scrollIntoView({block:"nearest"});
 }
 function accountRedirectUrl(){
   var c=window.LATELIER_SUPABASE||{};
-  return c.redirectUrl||undefined;
+  if(c.redirectUrl) return c.redirectUrl;
+  /* El enlace mágico siempre regresa al sitio publicado. */
+  return "https://l-atelier-kohl.vercel.app/";
 }
 function initSupabase(){
   var cfg=supabaseConfig();
@@ -3141,15 +3154,15 @@ function newCaptcha(){
   var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
   ctx.fillStyle=dark?"#1c1c1c":"#f2f0ec"; ctx.fillRect(0,0,W,H);
   var j;
-  for(j=0;j<70;j++){ /* ruido */
-    ctx.fillStyle=dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.22)";
+  for(j=0;j<32;j++){ /* ruido ligero: el código debe leerse */
+    ctx.fillStyle=dark?"rgba(255,255,255,.2)":"rgba(0,0,0,.15)";
     ctx.beginPath();
     ctx.arc(Math.random()*W,Math.random()*H,Math.random()*2.2+0.6,0,7);
     ctx.fill();
   }
-  for(j=0;j<5;j++){ /* líneas que cruzan el código */
-    ctx.strokeStyle=dark?"rgba(255,255,255,.35)":"rgba(0,0,0,.30)";
-    ctx.lineWidth=1.6;
+  for(j=0;j<3;j++){ /* líneas que cruzan el código */
+    ctx.strokeStyle=dark?"rgba(255,255,255,.25)":"rgba(0,0,0,.2)";
+    ctx.lineWidth=1.3;
     ctx.beginPath();
     ctx.moveTo(Math.random()*W,Math.random()*H);
     ctx.lineTo(Math.random()*W,Math.random()*H);
@@ -3161,7 +3174,7 @@ function newCaptcha(){
     var x=(W/5)*(k+0.5)+(Math.random()*10-5);
     var y=H/2+(Math.random()*16-8);
     ctx.translate(x,y);
-    ctx.rotate((Math.random()*0.55-0.275));
+    ctx.rotate((Math.random()*0.36-0.18));
     ctx.font=(Math.random()<0.5?"700 ":"500 ")+(52+Math.floor(Math.random()*10))+"px Georgia, 'Times New Roman', serif";
     ctx.fillStyle=dark?"#ffffff":"#111111";
     ctx.fillText(captchaCode[k],0,2);
@@ -3170,7 +3183,7 @@ function newCaptcha(){
 }
 function captchaOk(){
   var input=document.getElementById("accountCaptchaInput");
-  var value=(input?input.value:"").trim().toUpperCase();
+  var value=(input?input.value:"").replace(/[\s-]/g,"").toUpperCase();
   return value.length===5&&value===captchaCode;
 }
 function setLoginControlsDisabled(disabled){
@@ -3321,17 +3334,27 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   var client=initSupabase();
   if(!client){ accountFeedback("El inicio de sesión no está disponible en este momento. Inténtalo más tarde."); return; }
   var submit=document.getElementById("accountSubmit");
-  submit.disabled=true; accountFeedback("Un momento…");
+  submit.disabled=true; accountFeedback("Enviando…");
+  var settled=false;
   var finish=function(err,okMsg){
+    if(settled) return; settled=true;
     submit.disabled=Date.now()<loginGuard.lockedUntil;
     if(err){
-      /* Error genérico: no revela si el correo tiene cuenta. */
-      if(!registerLoginFailure()) accountFeedback(GENERIC_AUTH_ERROR);
+      /* Error genérico: no revela si el correo tiene cuenta.
+         Solo se distingue el límite de envíos, que no revela nada. */
+      var rateLimited=err&&(err.status===429||/rate limit|too many/i.test(err.message||""));
+      if(!registerLoginFailure()){
+        accountFeedback(rateLimited?
+          "Pediste varios enlaces seguidos. Espera unos minutos y vuelve a intentarlo.":
+          GENERIC_AUTH_ERROR);
+      }
     }else{
       loginGuard.fails=0;
-      accountFeedback(okMsg);
+      accountFeedback(okMsg,"ok");
     }
   };
+  /* Si la red no responde, el botón nunca queda muerto sin aviso. */
+  setTimeout(function(){ finish(true); },20000);
   if(accountPasswordMode){
     client.auth.signInWithPassword({email:email,password:password}).then(function(res){
       finish(res.error,"Sesión iniciada. Bienvenida a L’Atelier.");
@@ -3340,7 +3363,7 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   }else{
     client.auth.signInWithOtp({email:email,options:{emailRedirectTo:accountRedirectUrl()}})
       .then(function(res){
-        finish(res.error,"Si tu correo puede recibir mensajes, te enviamos un enlace para entrar. Ábrelo en este dispositivo.");
+        finish(res.error,"Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam.");
       }).catch(function(){ finish(true); });
   }
 });
@@ -3361,7 +3384,7 @@ document.getElementById("accountSignUp").addEventListener("click",function(){
       }else{
         loginGuard.fails=0;
         /* Genérico también al registrar: no confirma si ya existía. */
-        accountFeedback("Si tu correo puede recibir mensajes, te enviamos un enlace para confirmar tu cuenta y entrar.");
+        accountFeedback("Te enviamos un enlace a tu correo para confirmar tu cuenta y entrar.","ok");
         renderAccountSession();
       }
     }).catch(function(){
