@@ -739,6 +739,9 @@ async function createAccount(email) {
       headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, email_confirm: true }),
     });
+    if (res.ok) {
+      await logSecurityEvent(email, 'cuenta_nueva', 'Cuenta creada desde WhatsApp');
+    }
     return res.ok || res.status === 422; // 422: ya existía
   } catch {
     return false;

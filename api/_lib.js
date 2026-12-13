@@ -156,7 +156,21 @@ function decodeJwtPayload(token) {
   } catch { return null; }
 }
 
+// Registra un evento en el panel de control (solo servidor).
+async function logEvent(actor, kind, detail) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/security_events`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actor: String(actor).slice(0, 120), kind, detail }),
+    });
+  } catch { /* el evento nunca debe romper la petición */ }
+}
+
 module.exports = {
+  logEvent,
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
   SITE_URL,

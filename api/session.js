@@ -3,6 +3,8 @@
 // inaccesibles desde JavaScript del navegador.
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://mbmjtqtyaxkszsjheaxp.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
+const crypto = require('crypto');
+const { logEvent, clientIp } = require('./_lib');
 
 function parseCookies(req) {
   const out = {};
@@ -41,6 +43,26 @@ module.exports = async (req, res) => {
     // Verificar que el token es válido antes de guardarlo.
     const check = await supabase('/auth/v1/user', { headers: { Authorization: `Bearer ${access_token}` } });
     if (check.status !== 200) return res.status(401).json({ error: 'invalid' });
+    // Dispositivo nuevo en la cuenta: se registra y se avisa.
+    try {
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (key && check.data && check.data.id) {
+        const ip = clientIp(req);
+        const hash = crypto.createHash('sha256')
+          .update(`${req.headers['user-agent'] || ''}|${ip}`).digest('hex');
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/user_devices?on_conflict=user_id,device_hash`, {
+          method: 'POST',
+          headers: { apikey: key, 'Content-Type': 'application/json',
+            Prefer: 'return=representation,resolution=ignore-duplicates' },
+          body: JSON.stringify({ user_id: check.data.id, device_hash: hash, ip }),
+        });
+        const rows = r.ok ? await r.json().catch(() => []) : [];
+        if (Array.isArray(rows) && rows.length) {
+          await logEvent(check.data.email || check.data.id, 'dispositivo_nuevo',
+            `Inicio de sesión desde un dispositivo nuevo (${ip})`);
+        }
+      }
+    } catch { /* nunca bloquea el inicio de sesión */ }
     res.setHeader('Set-Cookie', [
       cookie('latelier_access', access_token, 60 * 60),
       cookie('latelier_refresh', refresh_token, 60 * 60 * 24 * 7),

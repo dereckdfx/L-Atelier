@@ -12,7 +12,7 @@
 const {
   SUPABASE_ANON_KEY, SITE_URL, sessionCookies, clearSessionCookies,
   securityHeaders, sendError, clientIp, sameOrigin, rateLimit, readBody,
-  supabase, parseCookies, decodeJwtPayload,
+  supabase, parseCookies, decodeJwtPayload, logEvent,
 } = require('./_lib');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -160,6 +160,9 @@ module.exports = async (req, res) => {
       });
       if (isRateLimitedBySupabase(r.status, r.data)) {
         return sendError(res, 429, 'rate_limit', 'Se enviaron muchos correos de confirmación. Espera unos minutos y vuelve a intentarlo.');
+      }
+      if (r.status === 200 && r.data && r.data.id) {
+        await logEvent(email, 'cuenta_nueva', `Registro en el sitio desde ${ip}`);
       }
       // Respuesta genérica a propósito: no revela si el correo ya tenía cuenta.
       return res.status(200).json({
