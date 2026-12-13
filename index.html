@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://js.hcaptcha.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.hcaptcha.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.hcaptcha.com; media-src 'self'; connect-src 'self' https://*.supabase.co https://*.hcaptcha.com https://challenges.cloudflare.com; frame-src https://*.hcaptcha.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" type="image/png" href="assets/img-0.svg">
 <link rel="apple-touch-icon" href="assets/img-0.svg">
 <title>L’Atelier — Moda de lujo, belleza y cultura</title>
@@ -1312,16 +1312,16 @@ body.account-mode{padding-bottom:0}
       </div>
       <!-- Campo trampa anti-bots: las personas no lo ven ni lo llenan -->
       <input class="hp-field" id="accountHoneypot" type="text" name="latelier_hp_x9" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <div class="captcha-block" id="localCaptchaBlock">
+      <div class="captcha-block" id="localCaptchaBlock" hidden>
         <label for="accountCaptchaInput">Verificación de seguridad</label>
         <p class="captcha-help">Escribe el código de la imagen para continuar. Si no se lee bien, pide uno nuevo.</p>
         <div class="captcha-row">
           <canvas class="captcha-canvas" id="accountCaptchaCanvas" width="360" height="112" role="img" aria-label="Imagen con un código de verificación de 5 caracteres"></canvas>
           <button class="captcha-refresh" id="accountCaptchaRefresh" type="button">&#8635; Nuevo código</button>
         </div>
-        <input class="captcha-input" id="accountCaptchaInput" type="text" name="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Código" required>
+        <input class="captcha-input" id="accountCaptchaInput" type="text" name="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Código">
       </div>
-      <div class="captcha-block" id="serverCaptchaWrap" hidden>
+      <div class="captcha-block" id="serverCaptchaWrap">
         <p class="captcha-help">Completa la verificación de seguridad para continuar. La valida el servidor antes de enviarte nada.</p>
         <div id="serverCaptchaWidget" tabindex="-1" aria-label="Verificación de seguridad"></div>
       </div>
@@ -1517,18 +1517,20 @@ body.account-mode{padding-bottom:0}
 <!-- Dependencias externas auditadas: solo esta librería oficial de Supabase,
      fijada a una versión exacta y con SRI, y las fuentes de Google del <head>.
      Nada más se carga de terceros; el resto son enlaces salientes. El script
-     del captcha de servidor (hCaptcha o Turnstile, oficiales) solo se carga
-     si se configura su clave pública de sitio, ver LATELIER_SUPABASE. -->
+     del captcha de servidor (Cloudflare Turnstile, oficial) se carga al
+     abrir la cuenta, ver LATELIER_SUPABASE. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 /* Configuración pública del acceso. Aquí solo van claves públicas:
-   la anonKey de Supabase y, si se activa el captcha de servidor, la
-   clave pública de sitio (captchaSiteKey) con su proveedor
-   (captchaProvider: "hcaptcha" o "turnstile"). La clave secreta del
-   captcha va únicamente en el panel de Supabase (Auth > Bot and Abuse
-   Protection), nunca en esta página ni en el repositorio: es el
-   servidor quien valida el token que el widget genera. */
-window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtyaxkszsjheaxp.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibWp0cXR5YXhrc3pzamhlYXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMTYzMjgsImV4cCI6MjExMjY5MjMyOH0.xVSmyH9H4uwVliV4h2YtPhu_f4niA8MTzWFxdoU1-jo", captchaProvider: "", captchaSiteKey: "" };
+   la anonKey de Supabase y la clave pública de sitio de Cloudflare
+   Turnstile (captchaSiteKey). La clave secreta del captcha está
+   únicamente en Supabase (Auth > Bot and Abuse Protection), nunca en
+   esta página ni en el repositorio: el widget oficial genera un token
+   de un solo uso que viaja como captchaToken a /api/auth (enlace
+   mágico, contraseña y registro) y el servidor lo valida. */
+window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtyaxkszsjheaxp.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibWp0cXR5YXhrc3pzamhlYXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMTYzMjgsImV4cCI6MjExMjY5MjMyOH0.xVSmyH9H4uwVliV4h2YtPhu_f4niA8MTzWFxdoU1-jo" };
+window.LATELIER_SUPABASE.captchaProvider = "turnstile";
+window.LATELIER_SUPABASE.captchaSiteKey = "0x4AAAAAAGtEMVhhSW7ZzKoq";
 </script>
 <script>
 /* Regreso del enlace de correo o de Google: la sesión llega en la URL
@@ -3783,6 +3785,7 @@ function resetLoginGuard(keepLocks){
 }
 var captchaCode="";
 function newCaptcha(){
+  if(serverCaptchaConfig()){ captchaCode=""; return; }
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* sin 0/O ni 1/I/L */
   captchaCode="";
   var rand=new Uint32Array(5);
@@ -4210,14 +4213,13 @@ function handleAuthError(err,context){
   else accountFeedback(info.msg,info.neutral?"ok":undefined);
   return info;
 }
-/* ===== Captcha de servidor (hCaptcha / Turnstile vía Supabase) =====
-   Solo se activa si la configuración trae la clave pública de sitio.
-   El widget oficial genera un token de un solo uso que viaja como
-   captchaToken y Supabase lo valida en el servidor con la clave
-   secreta, que nunca está en esta página. Sin clave configurada no
-   se carga ningún script de terceros y queda el código visual local
-   como primera barrera. El acceso con Google no usa este captcha:
-   lo protege el propio Google. */
+/* ===== Captcha de servidor (Cloudflare Turnstile vía Supabase) =====
+   Activo con su clave pública de sitio: reemplaza al código visual
+   local, que ni se muestra ni se genera. El widget oficial genera un
+   token de un solo uso que viaja como captchaToken en enlace mágico,
+   contraseña y registro vía /api/auth, y Supabase lo valida en el
+   servidor con la clave secreta, que nunca está en esta página. El
+   acceso con Google no usa este captcha: lo protege el propio Google. */
 var serverCaptcha={token:"",widgetId:null,loading:false,loadFailed:false};
 function serverCaptchaConfig(){
   var c=window.LATELIER_SUPABASE||{};
@@ -4258,6 +4260,9 @@ function initServerCaptcha(){
     try{
       serverCaptcha.widgetId=api.render("serverCaptchaWidget",{
         sitekey:cfg.siteKey,
+        theme:"auto",
+        language:"es",
+        size:"flexible",
         callback:function(token){ serverCaptcha.token=token; },
         "expired-callback":function(){
           serverCaptcha.token="";
