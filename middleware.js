@@ -21,6 +21,31 @@ export default function middleware(request) {
     return new Response('No encontrado', { status: 404 });
   }
 
+  // Validación de entrada: patrones de inyección SQL/XSS en la ruta o
+  // la consulta se rechazan antes de llegar a cualquier función o a
+  // la base de datos. Las consultas reales van parametrizadas y con
+  // RLS; esto es una capa extra.
+  const probe = decodeURIComponent(path + url.search).toLowerCase();
+  const INJECTION = [
+    /union\s+(all\s+)?select/, /drop\s+table/, /insert\s+into/,
+    /delete\s+from/, /update\s+\w+\s+set/, /;\s*(drop|delete|update|insert)/,
+    /'\s*or\s*'?1'?\s*=\s*'?1/, /--\s*$/, /\/\*/, /<script/,
+    /javascript:/, /on\w+\s*=\s*["']/, /\.\.\//,
+  ];
+  if (INJECTION.some((re) => re.test(probe))) {
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconocida';
+    const dbUrl = process.env.SUPABASE_URL || 'https://mbmjtqtyaxkszsjheaxp.supabase.co';
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (key) {
+      fetch(`${dbUrl}/rest/v1/security_events`, {
+        method: 'POST',
+        headers: { apikey: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actor: ip, kind: 'intento_inyeccion', detail: path.slice(0, 200) }),
+      }).catch(() => {});
+    }
+    return new Response('Solicitud no válida', { status: 400 });
+  }
+
   // El webhook de WhatsApp viene de los servidores de Meta (pocas IP
   // para todos los usuarios): no se limita aquí, se valida en la función.
   if (path.startsWith('/api/') && path !== '/api/whatsapp') {

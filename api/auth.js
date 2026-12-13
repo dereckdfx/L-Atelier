@@ -175,6 +175,7 @@ module.exports = async (req, res) => {
     // --- Registro con contraseña ---
     if (action === 'signup') {
       const password = typeof body.password === 'string' ? body.password : '';
+      if (password.length > 128) return sendError(res, 400, 'password', 'Esa contraseña es demasiado larga.');
       const pwProblem = passwordProblem(password, email);
       if (pwProblem) return sendError(res, 400, 'password', pwProblem);
       const sendIp = rateLimit(`signup:ip:${ip}`, 5, 60 * 60 * 1000);

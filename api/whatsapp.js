@@ -794,7 +794,7 @@ function extractMessages(payload) {
       const value = (change && change.value) || {};
       const incoming = Array.isArray(value.messages) ? value.messages : [];
       for (const message of incoming) {
-        if (!message || !message.from) continue;
+        if (!message || !/^\d{7,15}$/.test(String(message.from || ''))) continue;
         let text = '';
         if (message.type === 'text') text = (message.text && message.text.body) || '';
         else if (message.type === 'button') text = (message.button && message.button.text) || '';
@@ -814,7 +814,13 @@ function extractMessages(payload) {
         } else if (message.type === 'voice' && message.voice && message.voice.id) {
           media = { kind: 'audio', id: message.voice.id };
         }
-        messages.push({ id: message.id || null, from: message.from, text, media });
+        if (media && !/^[A-Za-z0-9_-]{1,80}$/.test(String(media.id))) media = null;
+        messages.push({
+          id: /^[A-Za-z0-9._-]{1,80}$/.test(String(message.id || '')) ? message.id : null,
+          from: message.from,
+          text: String(text || '').slice(0, 2000),
+          media,
+        });
         if (messages.length >= MAX_MESSAGES_PER_EVENT) return messages;
       }
       // value.statuses (entregado/leído) se ignora a propósito.

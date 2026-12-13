@@ -39,7 +39,12 @@ module.exports = async (req, res) => {
     let body = req.body;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
     const { access_token, refresh_token } = body || {};
-    if (!access_token || !refresh_token) return res.status(400).json({ error: 'tokens' });
+    const tokenOk = (t) => typeof t === 'string' && t.length <= 4096 &&
+      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(t);
+    if (!tokenOk(access_token) || typeof refresh_token !== 'string' ||
+        refresh_token.length > 512 || !/^[A-Za-z0-9._-]+$/.test(refresh_token)) {
+      return res.status(400).json({ error: 'tokens' });
+    }
     // Verificar que el token es válido antes de guardarlo.
     const check = await supabase('/auth/v1/user', { headers: { Authorization: `Bearer ${access_token}` } });
     if (check.status !== 200) return res.status(401).json({ error: 'invalid' });

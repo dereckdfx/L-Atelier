@@ -63,9 +63,9 @@ module.exports = async (req, res) => {
           return;
         }
         const cfg = await adminConfig();
-        const userOk = cfg && String(body.username || '') === cfg.username;
+        const userOk = cfg && String(body.username || '').length <= 64 && String(body.username || '') === cfg.username;
         const hash = cfg
-          ? crypto.scryptSync(String(body.password || ''), Buffer.from(cfg.password_salt, 'hex'),
+          ? crypto.scryptSync(String(body.password || '').slice(0, 128), Buffer.from(cfg.password_salt, 'hex'),
               64, { N: 16384, r: 8, p: 1 }).toString('hex')
           : '';
         const passOk = cfg && hash.length === cfg.password_hash.length &&
@@ -111,8 +111,11 @@ module.exports = async (req, res) => {
       return;
     }
     if (req.method === 'POST') {
-      const actor = String(body.actor || '').slice(0, 80);
-      if (!actor) { res.status(400).json({ ok: false }); return; }
+      const actor = String(body.actor || '').trim();
+      if (!/^(\d{1,3}(\.\d{1,3}){3}|\d{7,15})$/.test(actor)) {
+        res.status(400).json({ ok: false, error: 'Actor no válido: escribe una IP o un número de WhatsApp.' });
+        return;
+      }
       if (body.action === 'block') {
         const hours = Math.min(Math.max(Number(body.hours) || 24, 1), 24 * 30);
         await db('POST', 'blocked_actors?on_conflict=actor', {
