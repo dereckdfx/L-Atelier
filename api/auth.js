@@ -136,7 +136,7 @@ module.exports = async (req, res) => {
       }
       return res.status(200).json({
         ok: true,
-        message: `Te enviamos un enlace y un código de verificación a tu correo (${email}). Abre el enlace o escribe aquí el código para entrar; si no lo ves, revisa la carpeta de spam.`,
+        message: `Te enviamos un enlace de acceso a tu correo (${email}). Solo quien abre tu correo puede entrar con él; si no lo ves, revisa la carpeta de spam.`,
       });
     }
 
