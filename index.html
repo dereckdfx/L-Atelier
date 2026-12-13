@@ -415,8 +415,6 @@ body.account-mode .topbar{display:none}
 .account-inner h1{font-family:var(--sans);font-weight:500;font-size:clamp(2rem,7.5vw,2.9rem);line-height:1.18;letter-spacing:-.02em;text-align:center;margin:44px 0 26px}
 .account-legal{color:var(--muted);font-size:1.02rem;line-height:1.55;text-align:center;margin:0 0 36px}
 .account-legal a{color:var(--muted)}
-.account-config{border:1px solid var(--fg);padding:16px 18px;margin:0 0 26px;font-size:.92rem;line-height:1.55}
-.account-config strong{display:block;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px}
 .account-form label{display:block;font-size:.98rem;margin:0 0 10px}
 .account-form input{width:100%;height:64px;border:1px solid var(--fg);background:var(--bg);color:var(--ink);font-family:inherit;font-size:1.05rem;padding:0 16px;border-radius:0;margin-bottom:18px}
 .account-form input:focus{outline:2px solid var(--fg);outline-offset:2px}
@@ -436,9 +434,6 @@ body.account-mode .topbar{display:none}
 .account-session .email{font-family:var(--serif);font-size:1.5rem;margin:0 0 8px;overflow-wrap:anywhere}
 .account-session p{color:var(--muted);margin:0 0 20px}
 .account-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-.account-details{margin-top:38px;border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:.9rem;line-height:1.6}
-.account-details summary{cursor:pointer;color:var(--fg);font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:8px 0}
-.account-details pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);color:var(--ink);padding:14px;font-size:.78rem;line-height:1.5}
 .account-state{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:620px){.account-hero{aspect-ratio:16/8.6}.oauth-grid{gap:10px}.oauth-btn{font-size:.7rem;letter-spacing:.08em}.account-back{top:16px}.account-state{display:none}}
 
@@ -476,7 +471,7 @@ h1,h2,h3{font-family:var(--sans);font-weight:300;letter-spacing:-.01em;line-heig
 .account-submit,.oauth-btn{font-weight:500}
 table.compare td:first-child{font-weight:500}
 .feedback.ok{font-weight:500}
-.back-link,.pinned-meta,.decade-head span,.search-count,.cat-tile .count,.saved-count,.launch label,.plan .tag,.account-back,.account-details summary,.account-state,.audio-stop,.saved-remove,.article-page .kicker,footer nav a{font-weight:500}
+.back-link,.pinned-meta,.decade-head span,.search-count,.cat-tile .count,.saved-count,.launch label,.plan .tag,.account-back,.account-state,.audio-stop,.saved-remove,.article-page .kicker,footer nav a{font-weight:500}
 
 /* cabecera comprimida: menos altura, masthead más pequeño y ligero */
 .utility{padding:7px 20px;font-size:.76rem}
@@ -1198,10 +1193,8 @@ body.account-mode{padding-bottom:0}
 </section>
 
 
-<!-- Cuenta: inicio de sesión con Supabase Auth, ruta independiente
-     #/cuenta (en el repo de GitHub, login.html redirige a esta ruta).
-     Pantalla dividida tipo referencia: foto editorial propia en color
-     a la izquierda, panel de acceso a la derecha. -->
+<!-- Cuenta: inicio de sesión, ruta independiente #/cuenta.
+     Pantalla dividida: foto editorial a la izquierda, panel de acceso a la derecha. -->
 <section class="account-view" id="accountView" hidden aria-labelledby="accountTitle">
  <div class="account-split">
   <div class="account-photo">
@@ -1214,18 +1207,8 @@ body.account-mode{padding-bottom:0}
   </div>
   <div class="account-inner">
     <h1 id="accountTitle" tabindex="-1">Inicia sesión o crea una cuenta</h1>
-    <p class="account-legal">Al continuar, también a través de nuestros socios de plataforma, aceptas nuestro <a href="#/convenio">Convenio del Usuario</a> y reconoces nuestra <a href="#/cuenta" data-account-details="privacyDetails">Política de privacidad</a>.</p>
+    <p class="account-legal">Al continuar, también a través de nuestros socios de plataforma, aceptas nuestro <a href="#/convenio">Convenio del Usuario</a> y reconoces nuestra <a href="#/convenio">Política de privacidad</a>.</p>
 
-    <div class="account-config" id="accountConfigNotice" hidden>
-      <strong>Falta conectar Supabase</strong>
-      El inicio de sesión todavía no está activo porque falta conectar el proyecto de Supabase.
-      La configuración pública va en <code>window.LATELIER_SUPABASE = { url, anonKey }</code>:
-      la <code>anonKey</code> es pública por diseño y la seguridad real la dan las políticas RLS,
-      así que nunca se ponen secretos ni archivos <code>.env</code> en el navegador (todo lo que
-      llega al navegador es visible). En cuanto se conecte, este formulario funcionará con correo,
-      Google, Apple y Facebook, y tus historias guardadas se sincronizarán con tu cuenta.
-      Mientras tanto, puedes seguir guardando historias en este navegador.
-    </div>
 
     <div class="account-session" id="accountSession" hidden>
       <p class="kicker">Sesión iniciada</p>
@@ -1279,44 +1262,10 @@ body.account-mode{padding-bottom:0}
     </div>
     <p class="account-feedback" id="accountFeedback" aria-live="polite"></p>
 
-    <details class="account-details" id="agreementDetails">
-      <summary>Acuerdo de uso</summary>
-      <p>Tu cuenta de L’Atelier sirve para guardar historias y sincronizarlas entre dispositivos. Eres responsable de la actividad de tu cuenta y de mantener seguro tu correo. L’Atelier es una cabecera independiente, sin afiliación con Vogue ni Condé Nast.</p>
-    </details>
-    <details class="account-details" id="privacyDetails">
-      <summary>Política de privacidad</summary>
-      <p>Con cuenta, guardamos tu correo y la lista de historias que marques como guardadas, en Supabase, para sincronizarlas contigo. Sin cuenta, las historias guardadas quedan solo en este navegador. No vendemos tus datos. Puedes cerrar sesión en cualquier momento desde esta página.</p>
-    </details>
-    <details class="account-details" id="supabaseSetupDetails">
-      <summary>Conectar Supabase (administración)</summary>
-      <p>1) Crea un proyecto en Supabase y activa los proveedores Email, Google, Apple y Facebook en Authentication. 2) Pon la URL del sitio como Site URL y añade <code>https://tu-sitio/#/cuenta</code> a las Redirect URLs; si quieres, define también <code>redirectUrl</code> en la configuración. 3) Define la configuración pública antes del script principal —nunca la clave <code>service_role</code>—:</p>
-      <pre>window.LATELIER_SUPABASE = {
-  url: "https://TU-PROYECTO.supabase.co",
-  anonKey: "TU_ANON_PUBLIC_KEY"
-};</pre>
-      <p>4) Crea la tabla de historias guardadas con seguridad por filas (RLS):</p>
-      <pre>create table if not exists public.saved_stories (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  article_id text not null,
-  saved_at timestamptz not null default now(),
-  primary key (user_id, article_id)
-);
-alter table public.saved_stories enable row level security;
-create policy "saved_stories_select_own" on public.saved_stories
-  for select using (auth.uid() = user_id);
-create policy "saved_stories_insert_own" on public.saved_stories
-  for insert with check (auth.uid() = user_id);
-create policy "saved_stories_update_own" on public.saved_stories
-  for update using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-create policy "saved_stories_delete_own" on public.saved_stories
-  for delete using (auth.uid() = user_id);</pre>
-      <p><strong>Seguridad (sin secretos en el navegador):</strong> nunca pongas la clave <code>service_role</code>, contraseñas ni archivos <code>.env</code> en el sitio: todo lo que llega al navegador es público. La única configuración del cliente es <code>window.LATELIER_SUPABASE = { url, anonKey }</code>, y la protección real la dan RLS y Supabase Auth. En el panel de Supabase activa además: confirmación de correo, protección CAPTCHA de Auth (hCaptcha o Turnstile, con su secreto guardado solo en Supabase), límites de intentos (rate limits) y protección contra contraseñas filtradas; deja la Site URL y las Redirect URLs exactas, sin comodines. El captcha visual y el bloqueo tras 5 intentos de esta página frenan bots y fuerza bruta casual en el cliente, pero el bloqueo definitivo siempre lo impone el servidor.</p>
-    </details>
 
     <div class="account-cookies">
       <button type="button" id="cookiePrefsBtn" aria-expanded="false" aria-controls="cookiePrefsText">Administrar preferencias de cookies</button>
-      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión de Supabase cuando inicias sesión y, en este navegador, tus historias guardadas. Puedes borrar esos datos cerrando sesión y limpiando los datos del sitio en tu navegador.</p>
+      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión cuando inicias sesión y, en este navegador, tus historias guardadas. Puedes borrar esos datos cerrando sesión y limpiando los datos del sitio en tu navegador.</p>
     </div>
   </div>
   </div>
@@ -1358,7 +1307,7 @@ create policy "saved_stories_delete_own" on public.saved_stories
   <p>Si surge alguna diferencia relacionada con este convenio o con el uso del sitio, ambas partes procurarán resolverla primero de buena fe mediante comunicación directa por los canales oficiales. Si no se alcanza un acuerdo, se aplicará lo previsto en la sección de ley aplicable.</p>
 
   <h2>9. Privacidad</h2>
-  <p>El tratamiento de tus datos personales —por ejemplo, el correo de tu cuenta y tus historias guardadas— se describe en el aviso de privacidad enlazado desde la pantalla de cuenta y el pie de página. No vendemos tus datos personales. Puedes solicitar acceso, rectificación o eliminación de tus datos por los canales oficiales.</p>
+  <p>Tratamos tus datos personales —por ejemplo, el correo de tu cuenta y tus historias guardadas— solo para darte acceso a tu cuenta y sincronizar tus historias entre tus dispositivos. No vendemos tus datos personales. Puedes solicitar acceso, rectificación o eliminación de tus datos por los canales oficiales.</p>
 
   <h2>10. Concursos y promociones</h2>
   <p>Cuando L’Atelier organice concursos, sorteos o promociones, cada actividad publicará sus propias bases: vigencia, requisitos de participación, premios y forma de entrega. La participación implica aceptar esas bases además de este convenio. L’Atelier nunca pedirá contraseñas ni pagos para entregar un premio.</p>
@@ -1442,7 +1391,7 @@ create policy "saved_stories_delete_own" on public.saved_stories
     <div class="footer-legal">
       <p class="legal-links">
         <a href="#/convenio">Convenio del usuario</a><span aria-hidden="true">|</span>
-        <a href="#/cuenta">Aviso de privacidad</a><span aria-hidden="true">|</span>
+        <a href="#/convenio">Aviso de privacidad</a><span aria-hidden="true">|</span>
         <span>Quiénes somos</span><span aria-hidden="true">|</span>
         <span>Media kit</span><span aria-hidden="true">|</span>
         <span>Newsletter</span><span aria-hidden="true">|</span>
@@ -1486,13 +1435,6 @@ create policy "saved_stories_delete_own" on public.saved_stories
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
-/* Configuración pública de Supabase (url + anonKey; nunca service_role,
-   nunca secretos ni archivos .env en el navegador: todo lo que llega
-   al cliente es visible; la anonKey es pública por diseño y protege RLS).
-   Para activar cuentas, define aquí el proyecto real o en un script previo:
-   window.LATELIER_SUPABASE = { url: "https://TU-PROYECTO.supabase.co", anonKey: "TU_ANON_PUBLIC_KEY" };
-   SQL de saved_stories con RLS y checklist de seguridad: ver
-   «Conectar Supabase» en #/cuenta. */
 window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtyaxkszsjheaxp.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibWp0cXR5YXhrc3pzamhlYXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMTYzMjgsImV4cCI6MjExMjY5MjMyOH0.xVSmyH9H4uwVliV4h2YtPhu_f4niA8MTzWFxdoU1-jo" };
 </script>
 <script>
@@ -3095,16 +3037,7 @@ document.addEventListener("keydown",function(e){
 function observeReveals(scope){}
 
 
-/* ============================================================
-   CUENTA CON SUPABASE AUTH
-   Configuración pública (nunca la clave service_role):
-     window.LATELIER_SUPABASE = { url: "https://…supabase.co",
-                                  anonKey: "…" };
-   Puede definirse en un bloque anterior a este. Si falta, la
-   pantalla de cuenta lo dice claramente y no finge funcionar.
-   SQL de la tabla saved_stories con RLS: ver «Conectar Supabase
-   (administración)» en la propia pantalla #/cuenta.
-   ============================================================ */
+/* ===== Cuenta e inicio de sesión ===== */
 var accountView=document.getElementById("accountView");
 var supabaseClient=null, supabaseUser=null, accountPasswordMode=false;
 function supabaseConfig(){
@@ -3120,16 +3053,10 @@ function accountRedirectUrl(){
 }
 function initSupabase(){
   var cfg=supabaseConfig();
-  var notice=document.getElementById("accountConfigNotice");
   if(!cfg||!window.supabase||!window.supabase.createClient){
-    /* Sin proyecto conectado el formulario sigue usable para validar
-       correo, captcha y bloqueo; al enviar avisa con honestidad que
-       falta conectar Supabase, sin fingir un inicio de sesión. */
-    notice.hidden=false;
     updateAccountHeader();
     return null;
   }
-  notice.hidden=true;
   if(!supabaseClient){
     supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{
       auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
@@ -3197,8 +3124,7 @@ function renderAccountSession(){
    canvas, de un solo uso) que hay que resolver antes de enviar el
    formulario, campo trampa anti-bots y bloqueo temporal tras 5
    intentos fallidos con cuenta regresiva. Es la primera barrera:
-   el bloqueo definitivo lo imponen los rate limits y el CAPTCHA
-   de Supabase Auth en el servidor (ver «Conectar Supabase»). Los
+   el bloqueo definitivo siempre lo impone el servidor. Los
    mensajes de error son genéricos: nunca revelan si un correo
    tiene cuenta o no. */
 var loginGuard={fails:0,lockedUntil:0,timer:null,MAX_FAILS:5,LOCK_MS:60000};
@@ -3327,8 +3253,7 @@ function renderAccount(){
   window.scrollTo(0,0);
   document.getElementById("accountTitle").focus({preventScroll:true});
 }
-/* Sincronización de «Historias guardadas» con la cuenta (tabla
-   saved_stories, una fila por usuario y artículo, con RLS). */
+/* Sincronización de «Historias guardadas» con la cuenta. */
 function syncSavedStories(){
   if(!supabaseClient||!supabaseUser) return;
   var status=document.getElementById("accountSyncStatus");
@@ -3394,7 +3319,7 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   if(accountPasswordMode&&!password){ accountFeedback("Escribe tu contraseña."); return; }
   if(!guardBeforeSend()) return; /* captcha + anti-bots antes de enviar */
   var client=initSupabase();
-  if(!client){ accountFeedback("Falta conectar Supabase: el inicio de sesión aún no está activo."); return; }
+  if(!client){ accountFeedback("El inicio de sesión no está disponible en este momento. Inténtalo más tarde."); return; }
   var submit=document.getElementById("accountSubmit");
   submit.disabled=true; accountFeedback("Un momento…");
   var finish=function(err,okMsg){
@@ -3427,7 +3352,7 @@ document.getElementById("accountSignUp").addEventListener("click",function(){
   if(password.length<8){ accountFeedback("La contraseña necesita al menos 8 caracteres."); return; }
   if(!guardBeforeSend()) return;
   var client=initSupabase();
-  if(!client){ accountFeedback("Falta conectar Supabase: el registro aún no está activo."); return; }
+  if(!client){ accountFeedback("El registro no está disponible en este momento. Inténtalo más tarde."); return; }
   accountFeedback("Creando tu cuenta…");
   client.auth.signUp({email:email,password:password,options:{emailRedirectTo:accountRedirectUrl()}})
     .then(function(res){
@@ -3456,7 +3381,7 @@ document.querySelectorAll("[data-oauth]").forEach(function(btn){
   btn.addEventListener("click",function(){
     if(loginIsLocked()) return;
     var client=initSupabase();
-    if(!client){ accountFeedback("Falta conectar Supabase: el inicio de sesión aún no está activo."); return; }
+    if(!client){ accountFeedback("El inicio de sesión no está disponible en este momento. Inténtalo más tarde."); return; }
     var names={google:"Google",apple:"Apple",facebook:"Facebook"};
     accountFeedback("Redirigiendo a "+(names[btn.getAttribute("data-oauth")]||"tu proveedor")+"…");
     client.auth.signInWithOAuth({
@@ -3475,12 +3400,6 @@ document.getElementById("signOutBtn").addEventListener("click",function(){
     supabaseUser=null; loginGuard.fails=0; newCaptcha();
     renderAccountSession(); updateSaveBtn();
     accountFeedback("Sesión cerrada. Tus historias siguen guardadas en este navegador.");
-  });
-});
-document.querySelectorAll("[data-account-details]").forEach(function(link){
-  link.addEventListener("click",function(){
-    var d=document.getElementById(link.getAttribute("data-account-details"));
-    if(d){ d.open=true; setTimeout(function(){ d.scrollIntoView({behavior:"auto",block:"start"}); },50); }
   });
 });
 initSupabase();
