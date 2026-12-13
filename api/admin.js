@@ -1,25 +1,21 @@
 // Panel de control privado de L'Atelier.
-// Solo la cuenta administradora, con sesión del servidor, puede ver
-// eventos de seguridad, actores bloqueados y bloquear/desbloquear.
-// Nadie más: sin sesión o con otra cuenta responde 404.
-const { resolveSession, securityHeaders, sameOrigin, readBody } = require('./_lib');
+// Usuario y contraseña únicos, guardados solo en el servidor
+// (hash scrypt en la base de datos, RLS sin políticas). La sesión es
+// una cookie HttpOnly firmada; nada se guarda en el navegador.
+const crypto = require('crypto');
+const { securityHeaders, sameOrigin, readBody, parseCookies, clientIp } = require('./_lib');
 
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'stadeereck@gmail.com')
-  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://mbmjtqtyaxkszsjheaxp.supabase.co';
-
-function dbHeaders() {
-  return {
-    apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-    'Content-Type': 'application/json',
-    Prefer: 'return=representation,resolution=merge-duplicates',
-  };
-}
+const SESSION_MS = 8 * 3600 * 1000;
 
 async function db(method, path, body) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method,
-    headers: dbHeaders(),
+    headers: {
+      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation,resolution=merge-duplicates',
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -27,16 +23,81 @@ async function db(method, path, body) {
   return text ? JSON.parse(text) : null;
 }
 
+async function adminConfig() {
+  const rows = await db('GET', 'admin_config?id=eq.1&select=*');
+  return rows && rows[0] ? rows[0] : null;
+}
+
+function sign(secret, exp) {
+  return crypto.createHmac('sha256', secret).update(String(exp)).digest('hex');
+}
+
+async function isAdmin(req) {
+  const cookie = parseCookies(req).latelier_admin;
+  if (!cookie) return false;
+  const [exp, sig] = cookie.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const cfg = await adminConfig().catch(() => null);
+  if (!cfg) return false;
+  const expected = sign(cfg.session_secret, exp);
+  return sig.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
+const loginAttempts = new Map();
+
 module.exports = async (req, res) => {
   securityHeaders(res);
   res.setHeader('Cache-Control', 'no-store');
-  const session = await resolveSession(req).catch(() => null);
-  const email = session && session.user && (session.user.email || '').toLowerCase();
-  if (!email || !ADMIN_EMAILS.includes(email)) {
-    res.status(404).json({ ok: false });
-    return;
-  }
   try {
+    let body = null;
+    if (req.method === 'POST') {
+      if (!sameOrigin(req)) { res.status(403).json({ ok: false }); return; }
+      body = await readBody(req);
+      if (body.action === 'login') {
+        const ip = clientIp(req);
+        const now = Date.now();
+        const attempts = (loginAttempts.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+        if (attempts.length >= 5) {
+          res.status(429).json({ ok: false, error: 'Demasiados intentos. Espere 15 minutos.' });
+          return;
+        }
+        const cfg = await adminConfig();
+        const userOk = cfg && String(body.username || '') === cfg.username;
+        const hash = cfg
+          ? crypto.scryptSync(String(body.password || ''), Buffer.from(cfg.password_salt, 'hex'),
+              64, { N: 16384, r: 8, p: 1 }).toString('hex')
+          : '';
+        const passOk = cfg && hash.length === cfg.password_hash.length &&
+          crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(cfg.password_hash));
+        if (!userOk || !passOk) {
+          attempts.push(now);
+          loginAttempts.set(ip, attempts);
+          await db('POST', 'security_events', {
+            actor: ip, kind: 'panel_login_fallido', detail: 'usuario o contraseña incorrectos',
+          }).catch(() => {});
+          res.status(401).json({ ok: false, error: 'Usuario o contraseña incorrectos.' });
+          return;
+        }
+        const exp = Date.now() + SESSION_MS;
+        res.setHeader('Set-Cookie',
+          `latelier_admin=${exp}.${sign(cfg.session_secret, exp)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+        res.status(200).json({ ok: true });
+        return;
+      }
+      if (body.action === 'logout') {
+        res.setHeader('Set-Cookie',
+          'latelier_admin=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');
+        res.status(200).json({ ok: true });
+        return;
+      }
+    }
+
+    if (!(await isAdmin(req))) {
+      res.status(401).json({ ok: false });
+      return;
+    }
+
     if (req.method === 'GET') {
       const [events, blocked, subscribers, links] = await Promise.all([
         db('GET', 'security_events?select=*&order=created_at.desc&limit=100'),
@@ -50,8 +111,6 @@ module.exports = async (req, res) => {
       return;
     }
     if (req.method === 'POST') {
-      if (!sameOrigin(req)) { res.status(403).json({ ok: false }); return; }
-      const body = await readBody(req);
       const actor = String(body.actor || '').slice(0, 80);
       if (!actor) { res.status(400).json({ ok: false }); return; }
       if (body.action === 'block') {
