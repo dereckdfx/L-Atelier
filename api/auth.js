@@ -92,7 +92,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, message: 'Sesión cerrada.' });
   }
 
-  if (action !== 'magic' && action !== 'password' && action !== 'signup') {
+  if (!['magic','password','signup','otp_verify'].includes(action)) {
     return sendError(res, 400, 'action', 'Elige cómo quieres entrar: enlace a tu correo o contraseña.');
   }
 
@@ -136,7 +136,39 @@ module.exports = async (req, res) => {
       }
       return res.status(200).json({
         ok: true,
-        message: `Te enviamos un enlace a tu correo (${email}). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam.`,
+        message: `Te enviamos un enlace y un código de verificación a tu correo (${email}). Abre el enlace o escribe aquí el código para entrar; si no lo ves, revisa la carpeta de spam.`,
+      });
+    }
+
+    // --- Código de verificación por correo ---
+    // El correo lleva enlace y código; solo quien abre su correo
+    // puede escribir el código aquí y entrar.
+    if (action === 'otp_verify') {
+      const token = String(body.token || '').replace(/\D/g, '');
+      if (token.length < 6 || token.length > 8) {
+        return sendError(res, 400, 'code', 'Escribe el código de verificación que llegó a tu correo.');
+      }
+      const tryIp = rateLimit(`otp:ip:${ip}`, 10, 10 * 60 * 1000);
+      const tryEmail = rateLimit(`otp:email:${email}`, 5, 10 * 60 * 1000);
+      const blocked = [tryEmail, tryIp].find((r) => !r.ok);
+      if (blocked) {
+        res.setHeader('Retry-After', String(blocked.retryAfterSec));
+        return sendError(res, 429, 'rate_limit',
+          `Demasiados intentos con el código. Espera ${blocked.retryAfterSec} segundos.`,
+          { retryAfterSec: blocked.retryAfterSec });
+      }
+      const r = await supabase('/auth/v1/verify', {
+        method: 'POST',
+        body: { email, token, type: 'email' },
+      });
+      if (r.status !== 200 || !r.data || !r.data.access_token) {
+        return sendError(res, 401, 'code', 'Ese código no es válido o ya venció. Pide uno nuevo a tu correo.');
+      }
+      res.setHeader('Set-Cookie', sessionCookies(r.data.access_token, r.data.refresh_token));
+      return res.status(200).json({
+        ok: true,
+        message: 'Código correcto. Ya estás en tu cuenta.',
+        user: { email: (r.data.user && r.data.user.email) || email },
       });
     }
 
