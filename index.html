@@ -886,6 +886,12 @@ body.account-mode{padding-bottom:0}
 .mfa-block input{width:100%;height:48px;border:1px solid var(--fg);background:var(--bg);color:var(--ink);font-family:inherit;font-size:1rem;letter-spacing:.35em;text-align:center;padding:0 14px;border-radius:0;margin-bottom:14px}
 .mfa-block input:focus{outline:2px solid var(--fg);outline-offset:2px}
 .mfa-actions{display:flex;flex-wrap:wrap;gap:12px}
+.mfa-notice{border:1px solid var(--fg);padding:14px 16px;margin:0 0 16px}
+.mfa-notice[hidden]{display:none}
+.mfa-notice strong{display:block;font-size:.92rem;margin-bottom:4px}
+.mfa-notice p{margin:0 0 10px}
+.mfa-notice button{background:none;border:0;padding:6px 0;color:var(--fg);font-size:.86rem;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.account-session .session-note{font-size:.84rem;margin:16px 0 0}
 .password-help{color:var(--muted);font-size:.82rem;line-height:1.55;margin:-6px 0 16px}
 .hp-field{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 .mast-login-text{font-size:.82rem;font-weight:400;letter-spacing:.2em;text-transform:uppercase;text-decoration:none;white-space:nowrap;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
@@ -1244,9 +1250,16 @@ body.account-mode{padding-bottom:0}
       <div class="account-actions">
         <a class="btn" href="#/guardados">Ver historias guardadas</a>
         <button class="btn ghost" id="signOutBtn" type="button">Cerrar sesión</button>
+        <button class="btn ghost" id="signOutAllBtn" type="button">Cerrar sesión en todos los dispositivos</button>
       </div>
+      <p class="session-note">Tu sesión se guarda en una cookie protegida del servidor, no en este navegador. Si pierdes un dispositivo, cierra la sesión en todos.</p>
       <div class="mfa-block" id="mfaBlock" hidden>
         <h2>Verificación en dos pasos</h2>
+        <div class="mfa-notice" id="mfaNotice" hidden role="note">
+          <strong>Tu cuenta aún no tiene verificación en dos pasos.</strong>
+          <p>Activa Google Authenticator (u otra app autenticadora): aunque alguien consiga tu contraseña o tu enlace de acceso, sin el código de tu teléfono no podrá entrar.</p>
+          <button type="button" id="mfaNoticeBtn">Activar ahora</button>
+        </div>
         <p id="mfaStatus">Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.</p>
         <div id="mfaEnrollArea" hidden>
           <img class="mfa-qr" id="mfaQr" alt="Código QR para vincular tu app autenticadora con L’Atelier">
@@ -1284,10 +1297,10 @@ body.account-mode{padding-bottom:0}
 
     <form class="account-form" id="accountForm" novalidate>
       <label for="accountEmailInput">Correo electrónico</label>
-      <input id="accountEmailInput" type="email" name="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="tu@correo.com" required>
+      <input id="accountEmailInput" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="tu@correo.com" required>
       <div id="accountPasswordWrap" hidden>
         <label for="accountPasswordInput">Contraseña</label>
-        <input id="accountPasswordInput" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="Tu contraseña">
+        <input id="accountPasswordInput" type="password" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="Tu contraseña">
         <p class="password-help">Si creas una cuenta nueva: mínimo 12 caracteres con mayúsculas, minúsculas, números y un símbolo. Una frase larga y única, guardada en tu gestor de contraseñas, funciona mejor.</p>
       </div>
       <!-- Campo trampa anti-bots: las personas no lo ven ni lo llenan -->
@@ -1321,7 +1334,7 @@ body.account-mode{padding-bottom:0}
 
     <div class="account-cookies">
       <button type="button" id="cookiePrefsBtn" aria-expanded="false" aria-controls="cookiePrefsText">Administrar preferencias de cookies</button>
-      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión cuando inicias sesión y, en este navegador, tus historias guardadas. Puedes borrar esos datos cerrando sesión y limpiando los datos del sitio en tu navegador.</p>
+      <p id="cookiePrefsText" hidden>L’Atelier no usa cookies de publicidad ni de rastreo. Solo guarda lo esencial: tu sesión en una cookie protegida del servidor (HttpOnly, Secure y SameSite), que ningún script de la página puede leer, y en este navegador tus historias guardadas. Al cerrar sesión, esa cookie se borra en el servidor.</p>
     </div>
   </div>
   </div>
@@ -3235,8 +3248,10 @@ function enforceSessionInactivity(){
   if(!sessionIdleExpired()) return false;
   var client=supabaseClient;
   supabaseUser=null; mfaChallenge.pending=false; mfaChallenge.factorId=null;
+  serverSession.disabled=true; serverSession.userOnly=false;
+  deleteServerSession();
   clearSessionActivity();
-  client.auth.signOut().then(function(){
+  client.auth.signOut({scope:"local"}).then(function(){
     resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
     accountFeedback("Tu sesión se cerró por inactividad. Vuelve a iniciar sesión cuando quieras.");
@@ -3262,6 +3277,185 @@ function accountRedirectUrl(){
   /* El enlace mágico siempre regresa al sitio publicado. */
   return "https://l-atelier-kohl.vercel.app/";
 }
+
+/* ===== Sesión en cookie protegida del servidor (/api/session) =====
+   En el sitio publicado, una función de servidor guarda la sesión en
+   cookies HttpOnly + Secure + SameSite=Lax: ningún script puede
+   leerlas y los tokens no quedan en localStorage. Flujo:
+   - Al iniciar sesión (correo, Google o MFA completado) y en cada
+     renovación de token se envían los tokens a POST /api/session,
+     que los verifica y pone la cookie.
+   - Al cargar, GET /api/session dice si hay cuenta (y refresca).
+   - Al cerrar sesión, DELETE /api/session borra la cookie.
+   Si /api/session no existe (por ejemplo en el entorno del Space,
+   donde responde HTML o 404), el sitio sigue como antes: la sesión
+   se guarda en este navegador y nada se rompe.
+   Mientras falta el código de la app autenticadora (MFA) no se
+   guarda cookie: primero se completa la verificación. */
+var AUTH_STORAGE_KEY="latelier.auth.v1";
+var authMemoryStore={};
+var serverSession={available:null,lastPostedRefresh:"",posting:false,
+  pendingPost:null,disabled:false,userOnly:false};
+function isAuthSessionKey(k){
+  return k===AUTH_STORAGE_KEY||/^sb-.*-auth-token$/.test(k);
+}
+/* Almacén para Supabase: la sesión vive solo en memoria durante la
+   visita (la persistencia es la cookie del servidor); el verificador
+   PKCE de Google sí debe sobrevivir la redirección y va al navegador,
+   igual que una sesión antigua que aún no se haya migrado. */
+var authStorageAdapter={
+  getItem:function(k){
+    if(Object.prototype.hasOwnProperty.call(authMemoryStore,k))
+      return authMemoryStore[k];
+    try{ return window.localStorage.getItem(k); }catch(e){ return null; }
+  },
+  setItem:function(k,v){
+    authMemoryStore[k]=v;
+    if(!isAuthSessionKey(k)){
+      try{ window.localStorage.setItem(k,v); }catch(e){}
+    }
+  },
+  removeItem:function(k){
+    delete authMemoryStore[k];
+    try{ window.localStorage.removeItem(k); }catch(e){}
+  }
+};
+function purgeLocalAuthTokens(){
+  try{
+    var keys=[];
+    for(var i=0;i<window.localStorage.length;i++)
+      keys.push(window.localStorage.key(i));
+    keys.forEach(function(k){
+      if(k&&(isAuthSessionKey(k)||/-code-verifier$/.test(k)))
+        window.localStorage.removeItem(k);
+    });
+  }catch(e){}
+}
+function fallbackPersistSession(session){
+  /* Sin servidor de sesión: como antes, en este navegador. */
+  try{
+    window.localStorage.setItem(AUTH_STORAGE_KEY,JSON.stringify(session));
+  }catch(e){}
+}
+function sessionApi(method,body){
+  if(!window.fetch) return Promise.resolve({ok:false,status:0,data:null});
+  var opts={method:method,credentials:"same-origin",cache:"no-store",
+    headers:{"Accept":"application/json"}};
+  if(body){
+    opts.headers["Content-Type"]="application/json";
+    opts.body=JSON.stringify(body);
+  }
+  var timer=null;
+  if(window.AbortController){
+    var controller=new AbortController();
+    opts.signal=controller.signal;
+    timer=setTimeout(function(){ try{ controller.abort(); }catch(e){} },8000);
+  }
+  return fetch("/api/session",opts).then(function(res){
+    if(timer) clearTimeout(timer);
+    var ct=(res.headers&&res.headers.get)?
+      (res.headers.get("content-type")||""):"";
+    if(ct.indexOf("application/json")===-1)
+      return {ok:false,status:res.status,data:null,notJson:true};
+    return res.json().then(function(data){
+      return {ok:res.ok,status:res.status,data:data};
+    },function(){ return {ok:false,status:res.status,data:null}; });
+  }).catch(function(){
+    if(timer) clearTimeout(timer);
+    return {ok:false,status:0,data:null};
+  });
+}
+function postSessionToServer(session){
+  if(!session||!session.access_token||!session.refresh_token||
+     serverSession.disabled) return Promise.resolve(false);
+  if(serverSession.available&&
+     serverSession.lastPostedRefresh===session.refresh_token){
+    purgeLocalAuthTokens();
+    return Promise.resolve(true);
+  }
+  if(serverSession.posting){
+    serverSession.pendingPost=session;
+    return Promise.resolve(false);
+  }
+  serverSession.posting=true;
+  var payload={access_token:session.access_token,
+    refresh_token:session.refresh_token};
+  if(session.expires_at) payload.expires_at=session.expires_at;
+  return sessionApi("POST",payload).then(function(res){
+    serverSession.posting=false;
+    if(res.ok){
+      serverSession.available=true;
+      serverSession.lastPostedRefresh=session.refresh_token;
+      purgeLocalAuthTokens();
+    }else{
+      if(res.notJson||res.status===404||res.status===405||res.status===501)
+        serverSession.available=false;
+      fallbackPersistSession(session);
+    }
+    var pending=serverSession.pendingPost;
+    serverSession.pendingPost=null;
+    if(pending&&pending.refresh_token!==session.refresh_token)
+      return postSessionToServer(pending);
+    return res.ok;
+  });
+}
+function deleteServerSession(){
+  serverSession.lastPostedRefresh="";
+  serverSession.pendingPost=null;
+  return sessionApi("DELETE").then(function(res){
+    if(res.ok) serverSession.available=true;
+    return res.ok;
+  });
+}
+function fetchServerSession(){
+  return sessionApi("GET").then(function(res){
+    var d=(res&&res.data)||{};
+    var sess=d.session||d;
+    var access=sess.access_token||d.access_token||null;
+    var refresh=sess.refresh_token||d.refresh_token||null;
+    var user=d.user||sess.user||
+      ((d.email||d.id)?{id:d.id||null,email:d.email||null}:null);
+    if(res.notJson||res.status===404||res.status===405||res.status===501)
+      serverSession.available=false;
+    else if(res.data) serverSession.available=true;
+    if(res.ok&&access&&refresh)
+      return {access_token:access,refresh_token:refresh,user:user};
+    if(res.ok&&user&&(user.email||user.id)) return {user:user};
+    return {};
+  });
+}
+function legacyLocalSession(){
+  try{
+    for(var i=0;i<window.localStorage.length;i++){
+      var k=window.localStorage.key(i);
+      if(!k||!/^sb-.*-auth-token$/.test(k)) continue;
+      var parsed=JSON.parse(window.localStorage.getItem(k)||"null");
+      var sess=parsed&&(parsed.currentSession||parsed);
+      if(sess&&sess.access_token&&sess.refresh_token) return sess;
+    }
+  }catch(e){}
+  return null;
+}
+function syncSessionToServer(){
+  if(!supabaseClient||serverSession.disabled||mfaChallenge.pending)
+    return Promise.resolve(false);
+  return supabaseClient.auth.getSession().then(function(res){
+    var session=res.data&&res.data.session;
+    return session?postSessionToServer(session):false;
+  }).catch(function(){ return false; });
+}
+/* Tras establecer sesión: si falta el código MFA no se guarda cookie
+   (y se borra cualquier cookie anterior); si está completa, la
+   sesión va a la cookie del servidor y se sincronizan las historias. */
+function afterSessionEstablished(session){
+  if(serverSession.disabled) return Promise.resolve();
+  return checkMfaStepUp().then(function(){
+    if(mfaChallenge.pending){ deleteServerSession(); return; }
+    if(session) postSessionToServer(session);
+    else syncSessionToServer();
+    syncSavedStories();
+  });
+}
 function initSupabase(){
   var cfg=supabaseConfig();
   if(!cfg||!window.supabase||!window.supabase.createClient){
@@ -3273,30 +3467,68 @@ function initSupabase(){
       /* La sesión de la URL se captura antes del enrutador y se
          establece a mano abajo: así el enlace de correo siempre
          termina en la cuenta iniciada, sin depender de tiempos. */
-      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
+      auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false,
+        storageKey:AUTH_STORAGE_KEY,storage:authStorageAdapter}
     });
     supabaseClient.auth.onAuthStateChange(function(event,session){
+      if(!session&&serverSession.userOnly&&event!=="SIGNED_OUT"){
+        updateAccountHeader(); renderAccountSession(); return;
+      }
       supabaseUser=session?session.user:null;
-      if(!supabaseUser){ mfaChallenge.pending=false; clearSessionActivity(); }
+      if(!supabaseUser){
+        mfaChallenge.pending=false; serverSession.userOnly=false;
+        clearSessionActivity();
+      }
       else if(event==="SIGNED_IN") touchSessionActivity(true);
       else if(event==="INITIAL_SESSION"||event==="TOKEN_REFRESHED"){
         if(enforceSessionInactivity()){ updateAccountHeader(); return; }
       }
       updateAccountHeader(); renderAccountSession();
-      if(supabaseUser&&(event==="SIGNED_IN"||event==="INITIAL_SESSION")){
-        checkMfaStepUp().then(function(){ if(!mfaChallenge.pending) syncSavedStories(); });
+      if(supabaseUser&&session&&(event==="SIGNED_IN"||
+         event==="INITIAL_SESSION"||event==="TOKEN_REFRESHED"||
+         event==="USER_UPDATED")){
+        afterSessionEstablished(session);
       }
     });
     var ret=window.__latelierAuthReturn||null;
     window.__latelierAuthReturn=null;
+    if(ret&&(ret.access_token||ret.code)) serverSession.disabled=false;
     var establish;
     if(ret&&ret.access_token){
       establish=supabaseClient.auth.setSession({
         access_token:ret.access_token,refresh_token:ret.refresh_token});
     }else if(ret&&ret.code){
       establish=supabaseClient.auth.exchangeCodeForSession(ret.code);
-    }else{
+    }else if(ret&&ret.error){
       establish=Promise.resolve(null);
+    }else{
+      /* Al cargar: primero la cookie del servidor; si no hay servidor
+         de sesión o no hay cuenta, lo guardado en este navegador. */
+      establish=fetchServerSession().then(function(srv){
+        if(srv.access_token&&srv.refresh_token){
+          serverSession.lastPostedRefresh=srv.refresh_token;
+          return supabaseClient.auth.setSession({
+            access_token:srv.access_token,refresh_token:srv.refresh_token});
+        }
+        if(srv.user){
+          serverSession.userOnly=true;
+          supabaseUser=srv.user;
+          updateAccountHeader(); renderAccountSession();
+          return null;
+        }
+        var local=null;
+        try{
+          var parsed=JSON.parse(
+            window.localStorage.getItem(AUTH_STORAGE_KEY)||"null");
+          local=parsed&&(parsed.currentSession||parsed);
+        }catch(e){ local=null; }
+        if(!local||!local.access_token||!local.refresh_token)
+          local=legacyLocalSession();
+        if(local) return supabaseClient.auth.setSession({
+          access_token:local.access_token,
+          refresh_token:local.refresh_token});
+        return null;
+      });
     }
     establish.then(function(res){
       if(ret&&(ret.error||(res&&res.error))){
@@ -3305,13 +3537,17 @@ function initSupabase(){
       }
       return supabaseClient.auth.getSession();
     }).then(function(res){
-      supabaseUser=(res.data&&res.data.session)?res.data.session.user:null;
+      var session=(res.data&&res.data.session)?res.data.session:null;
+      if(session) supabaseUser=session.user;
+      else if(!serverSession.userOnly) supabaseUser=null;
       if(supabaseUser&&ret) touchSessionActivity(true);
-      else if(supabaseUser&&enforceSessionInactivity()){ updateAccountHeader(); return; }
+      else if(session&&enforceSessionInactivity()){ updateAccountHeader(); return; }
       updateAccountHeader(); renderAccountSession();
-      if(supabaseUser){
+      if(session){
         if(ret&&location.hash!=="#/cuenta") location.hash="#/cuenta";
-        checkMfaStepUp().then(function(){ if(!mfaChallenge.pending) syncSavedStories(); });
+        afterSessionEstablished(session);
+      }else if(serverSession.userOnly&&supabaseUser){
+        updateAccountHeader(); renderAccountSession();
       }
     }).catch(function(err){
       if(ret){
@@ -3447,7 +3683,11 @@ var captchaCode="";
 function newCaptcha(){
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* sin 0/O ni 1/I/L */
   captchaCode="";
-  for(var i=0;i<5;i++) captchaCode+=chars[Math.floor(Math.random()*chars.length)];
+  var rand=new Uint32Array(5);
+  if(window.crypto&&window.crypto.getRandomValues)
+    window.crypto.getRandomValues(rand);
+  else for(var r=0;r<5;r++) rand[r]=Math.floor(Math.random()*4294967296);
+  for(var i=0;i<5;i++) captchaCode+=chars[rand[i]%chars.length];
   var canvas=document.getElementById("accountCaptchaCanvas");
   var input=document.getElementById("accountCaptchaInput");
   if(input) input.value="";
@@ -4005,7 +4245,8 @@ function renderAccount(){
 }
 /* Sincronización de «Historias guardadas» con la cuenta. */
 function syncSavedStories(){
-  if(!supabaseClient||!supabaseUser||mfaChallenge.pending) return;
+  if(!supabaseClient||!supabaseUser||mfaChallenge.pending||
+     serverSession.userOnly) return;
   var status=document.getElementById("accountSyncStatus");
   supabaseClient.from("saved_stories").select("article_id,saved_at")
     .eq("user_id",supabaseUser.id)
@@ -4039,7 +4280,7 @@ function syncSavedStories(){
     }).catch(function(err){ if(status) status.textContent=syncErrorMessage(err); });
 }
 window.__latelierSavedChanged=function(id,nowSaved){
-  if(!supabaseClient||!supabaseUser) return;
+  if(!supabaseClient||!supabaseUser||serverSession.userOnly) return;
   function notifyProblem(err){
     var msg=(nowSaved?
       "Se guardó en este navegador, pero no se pudo sincronizar con tu cuenta. ":
@@ -4099,6 +4340,7 @@ document.getElementById("accountForm").addEventListener("submit",function(e){
   var client=initSupabase();
   if(!client){ accountFeedback(clientUnavailableMessage()); return; }
   if(!guardBeforeSend()) return; /* captcha + anti-bots antes de enviar */
+  serverSession.disabled=false;
   var submit=document.getElementById("accountSubmit");
   submit.disabled=true;
   accountFeedback(accountPasswordMode?"Iniciando sesión…":"Enviando tu enlace…");
@@ -4207,6 +4449,7 @@ document.querySelectorAll("[data-oauth]").forEach(function(btn){
     }
     var client=initSupabase();
     if(!client){ accountFeedback(clientUnavailableMessage()); return; }
+    serverSession.disabled=false;
     loginGuard.lastSendAt=Date.now();
     document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=true; });
     setTimeout(function(){
@@ -4310,6 +4553,8 @@ function resetMfaUI(){
   if(secret) secret.textContent="";
   var qr=document.getElementById("mfaQr");
   if(qr) qr.removeAttribute("src");
+  var notice=document.getElementById("mfaNotice");
+  if(notice) notice.hidden=true;
 }
 function renderMfaState(){
   var block=document.getElementById("mfaBlock");
@@ -4317,6 +4562,9 @@ function renderMfaState(){
   var disableBtn=document.getElementById("mfaDisableBtn");
   if(!block) return;
   block.hidden=false;
+  var notice=document.getElementById("mfaNotice");
+  if(notice) notice.hidden=!(mfaState.loaded&&!mfaState.verifiedFactorId&&
+    !mfaState.pendingFactorId&&!mfaState.loadError);
   if(mfaState.verifiedFactorId){
     setMfaStatus("Activada. Tu cuenta pide un código de tu app autenticadora además de tu acceso habitual.");
     enrollBtn.hidden=true;
@@ -4335,6 +4583,16 @@ function renderMfaState(){
 function refreshMfaState(force){
   var client=supabaseClient;
   if(!client||!supabaseUser||!client.auth.mfa){ resetMfaUI(); return; }
+  if(serverSession.userOnly){
+    var block=document.getElementById("mfaBlock");
+    if(block) block.hidden=false;
+    var notice=document.getElementById("mfaNotice");
+    if(notice) notice.hidden=true;
+    document.getElementById("mfaEnrollBtn").hidden=true;
+    document.getElementById("mfaDisableBtn").hidden=true;
+    setMfaStatus("Tu sesión está guardada de forma protegida en el servidor. Para activar o cambiar la verificación en dos pasos, cierra sesión y vuelve a entrar.");
+    return;
+  }
   if(!force&&mfaState.loaded&&mfaState.userId===supabaseUser.id){ renderMfaState(); return; }
   mfaState.userId=supabaseUser.id;
   client.auth.mfa.listFactors().then(function(res){
@@ -4367,6 +4625,9 @@ function cancelMfaEnroll(silent){
   renderMfaState();
   if(!silent) setMfaStatus("Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.");
 }
+document.getElementById("mfaNoticeBtn").addEventListener("click",function(){
+  document.getElementById("mfaEnrollBtn").click();
+});
 document.getElementById("mfaEnrollBtn").addEventListener("click",function(){
   if(mfaState.busy) return;
   var client=initSupabase();
@@ -4469,6 +4730,7 @@ document.getElementById("mfaVerifyBtn").addEventListener("click",function(){
     var qr=document.getElementById("mfaQr");
     if(qr) qr.removeAttribute("src");
     renderMfaState();
+    syncSessionToServer();
     setMfaStatus("Activada. Tu cuenta ya pide un código de tu app autenticadora además de tu acceso habitual.");
   }).catch(function(err){
     setMfaBusy(false);
@@ -4511,6 +4773,7 @@ document.getElementById("mfaDisableBtn").addEventListener("click",function(){
     }
     mfaState.verifiedFactorId=null;
     renderMfaState();
+    syncSessionToServer();
     setMfaStatus("Desactivada. Puedes volver a activarla cuando quieras.");
   }).catch(function(err){
     setMfaBusy(false); mfaState.confirmDisable=false;
@@ -4587,7 +4850,8 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
     document.getElementById("mfaChallengeInput").value="";
     if(mfaChallenge.fails>=5){
       mfaChallenge.pending=false; mfaChallenge.factorId=null;
-      client.auth.signOut().then(function(){
+      serverSession.disabled=true; deleteServerSession();
+      client.auth.signOut({scope:"local"}).then(function(){
         supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
         accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión y escribe el código vigente de tu app.");
       }).catch(function(){
@@ -4612,47 +4876,69 @@ document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
     resetLoginGuard(false);
     renderAccountSession();
     refreshMfaState(true);
+    syncSessionToServer();
     syncSavedStories();
   }).catch(function(err){
     releaseBtn();
     handleFailure(err);
   });
 });
-document.getElementById("mfaChallengeSignOut").addEventListener("click",function(){
-  if(!supabaseClient){
-    setMfaChallengeStatus("No pudimos cerrar tu sesión. Recarga la página e inténtalo de nuevo.");
-    return;
-  }
-  supabaseClient.auth.signOut().then(function(res){
-    if(res&&res.error){
-      setMfaChallengeStatus("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.");
-      return;
-    }
+/* Cierre de sesión: borra la cookie del servidor (DELETE
+   /api/session) y cierra en Supabase. scope "local" solo este
+   dispositivo; "global" invalida la sesión en todos. */
+var signOutAllConfirm=false;
+function performSignOut(scope){
+  var global=scope==="global";
+  serverSession.disabled=true;
+  var wasUserOnly=serverSession.userOnly;
+  deleteServerSession();
+  purgeLocalAuthTokens();
+  function done(msg){
+    supabaseUser=null; serverSession.userOnly=false;
+    signOutAllConfirm=false;
+    var allBtn=document.getElementById("signOutAllBtn");
+    if(allBtn){ allBtn.disabled=false;
+      allBtn.textContent="Cerrar sesión en todos los dispositivos"; }
+    clearSessionActivity(); resetLoginGuard(true);
     mfaChallenge.pending=false; mfaChallenge.factorId=null;
-    supabaseUser=null; clearSessionActivity(); resetMfaUI(); newCaptcha();
+    resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
-    accountFeedback("Sesión cerrada.");
-  }).catch(function(){
-    setMfaChallengeStatus("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.");
-  });
-});
-
-document.getElementById("signOutBtn").addEventListener("click",function(){
-  if(!supabaseClient){
-    accountFeedback("No pudimos cerrar tu sesión. Recarga la página e inténtalo de nuevo.");
+    accountFeedback(msg);
+  }
+  if(!supabaseClient||wasUserOnly){
+    done(global?
+      "Sesión cerrada en este navegador. Para cerrar también los demás dispositivos, vuelve a iniciar sesión y usa esta opción de nuevo.":
+      "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
     return;
   }
-  supabaseClient.auth.signOut().then(function(res){
-    if(res&&res.error){
-      accountFeedback("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo; tu sesión sigue abierta en este navegador.");
-      return;
-    }
-    supabaseUser=null; clearSessionActivity(); resetLoginGuard(true); mfaChallenge.pending=false; mfaChallenge.factorId=null; resetMfaUI(); newCaptcha();
-    renderAccountSession(); updateSaveBtn();
-    accountFeedback("Sesión cerrada. Tus historias siguen guardadas en este navegador.");
-  }).catch(function(){
-    accountFeedback("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo; tu sesión sigue abierta en este navegador.");
-  });
+  supabaseClient.auth.signOut({scope:global?"global":"local"})
+    .then(function(res){
+      if(res&&res.error){
+        done("Cerramos tu sesión en este navegador y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Si te preocupa otro dispositivo, vuelve a entrar y cierra la sesión en todos.");
+        return;
+      }
+      done(global?
+        "Sesión cerrada en todos los dispositivos. Tendrás que iniciar sesión de nuevo en cada uno.":
+        "Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+    }).catch(function(){
+      done("Cerramos tu sesión en este navegador y borramos la cookie del servidor, pero no pudimos avisar al servicio de acceso. Revisa tu conexión si necesitas cerrar también los demás dispositivos.");
+    });
+}
+document.getElementById("mfaChallengeSignOut").addEventListener("click",function(){
+  performSignOut("local");
+});
+document.getElementById("signOutBtn").addEventListener("click",function(){
+  performSignOut("local");
+});
+document.getElementById("signOutAllBtn").addEventListener("click",function(){
+  if(!signOutAllConfirm){
+    signOutAllConfirm=true;
+    this.textContent="¿Seguro? Toca de nuevo para cerrar en todos";
+    accountFeedback("Esto cierra tu sesión en todos los dispositivos donde hayas entrado, incluido este. Toca de nuevo el botón para confirmar.");
+    return;
+  }
+  this.disabled=true;
+  performSignOut("global");
 });
 /* Actividad real de la persona (no la renovación automática de la
    sesión) mantiene viva la sesión; la revisión periódica y al
