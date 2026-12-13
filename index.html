@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://js.hcaptcha.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.hcaptcha.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.hcaptcha.com; media-src 'self'; connect-src 'self' https://*.supabase.co https://*.hcaptcha.com https://challenges.cloudflare.com; frame-src https://*.hcaptcha.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" type="image/png" href="assets/img-0.svg">
 <link rel="apple-touch-icon" href="assets/img-0.svg">
 <title>L’Atelier — Moda de lujo, belleza y cultura</title>
@@ -863,6 +863,11 @@ body.account-mode{padding-bottom:0}
 .account-feedback:empty{display:none}
 .account-feedback:not(:empty){border:1px solid var(--fg);padding:12px 14px}
 .account-feedback[data-kind="ok"]{background:var(--fg);color:var(--bg)}
+.account-form input[aria-invalid="true"],.mfa-block input[aria-invalid="true"]{outline:2px solid var(--fg);outline-offset:2px;box-shadow:inset 0 0 0 1px var(--fg)}
+.send-cooldown{border:1px solid var(--line);padding:12px 14px;margin:16px 0 0;font-size:.9rem;line-height:1.55;text-align:center}
+.send-cooldown[hidden]{display:none}
+#serverCaptchaWidget{min-height:78px}
+#serverCaptchaWidget:focus{outline:2px solid var(--fg);outline-offset:3px}
 /* Captcha visual generado en el cliente + bloqueo por intentos */
 .captcha-block{margin:2px 0 16px}
 .captcha-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
@@ -1287,7 +1292,7 @@ body.account-mode{padding-bottom:0}
       </div>
       <!-- Campo trampa anti-bots: las personas no lo ven ni lo llenan -->
       <input class="hp-field" id="accountHoneypot" type="text" name="latelier_hp_x9" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <div class="captcha-block">
+      <div class="captcha-block" id="localCaptchaBlock">
         <label for="accountCaptchaInput">Verificación de seguridad</label>
         <p class="captcha-help">Escribe el código de la imagen para continuar. Si no se lee bien, pide uno nuevo.</p>
         <div class="captcha-row">
@@ -1296,7 +1301,12 @@ body.account-mode{padding-bottom:0}
         </div>
         <input class="captcha-input" id="accountCaptchaInput" type="text" name="captcha" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Código" required>
       </div>
+      <div class="captcha-block" id="serverCaptchaWrap" hidden>
+        <p class="captcha-help">Completa la verificación de seguridad para continuar. La valida el servidor antes de enviarte nada.</p>
+        <div id="serverCaptchaWidget" tabindex="-1" aria-label="Verificación de seguridad"></div>
+      </div>
       <button class="account-submit" id="accountSubmit" type="submit">Continuar con correo</button>
+      <p class="send-cooldown" id="sendCooldown" aria-live="polite" hidden></p>
       <button class="account-alt" id="accountPasswordToggle" type="button">Prefiero usar contraseña</button>
       <button class="account-alt" id="accountSignUp" type="button" hidden>Crear cuenta con contraseña</button>
       <p class="account-feedback" id="accountFeedback" aria-live="polite"></p>
@@ -1479,9 +1489,21 @@ body.account-mode{padding-bottom:0}
   </div>
 </div>
 
+<!-- Dependencias externas auditadas: solo esta librería oficial de Supabase,
+     fijada a una versión exacta y con SRI, y las fuentes de Google del <head>.
+     Nada más se carga de terceros; el resto son enlaces salientes. El script
+     del captcha de servidor (hCaptcha o Turnstile, oficiales) solo se carga
+     si se configura su clave pública de sitio, ver LATELIER_SUPABASE. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
-window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtyaxkszsjheaxp.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibWp0cXR5YXhrc3pzamhlYXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMTYzMjgsImV4cCI6MjExMjY5MjMyOH0.xVSmyH9H4uwVliV4h2YtPhu_f4niA8MTzWFxdoU1-jo" };
+/* Configuración pública del acceso. Aquí solo van claves públicas:
+   la anonKey de Supabase y, si se activa el captcha de servidor, la
+   clave pública de sitio (captchaSiteKey) con su proveedor
+   (captchaProvider: "hcaptcha" o "turnstile"). La clave secreta del
+   captcha va únicamente en el panel de Supabase (Auth > Bot and Abuse
+   Protection), nunca en esta página ni en el repositorio: es el
+   servidor quien valida el token que el widget genera. */
+window.LATELIER_SUPABASE = window.LATELIER_SUPABASE || { url: "https://mbmjtqtyaxkszsjheaxp.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibWp0cXR5YXhrc3pzamhlYXhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMTYzMjgsImV4cCI6MjExMjY5MjMyOH0.xVSmyH9H4uwVliV4h2YtPhu_f4niA8MTzWFxdoU1-jo", captchaProvider: "", captchaSiteKey: "" };
 </script>
 <script>
 /* Regreso del enlace de correo o de Google: la sesión llega en la URL
@@ -1501,10 +1523,17 @@ window.__latelierAuthReturn=(function(){
     var err=hp.get("error")||sp.get("error");
     if(!at&&!code&&!err) return null;
     try{ history.replaceState(null,"",window.location.pathname+"#/cuenta"); }catch(e){}
-    if(err) return {error:true};
+    if(err){
+      /* Solo se guarda la clase de error para explicarla en lenguaje
+         simple; la descripción técnica nunca se muestra. */
+      var desc=String(hp.get("error_description")||sp.get("error_description")||"").toLowerCase();
+      var kind=(err==="access_denied")?"cancel":
+        ((err==="otp_expired"||desc.indexOf("expired")>-1)?"expired":"invalid");
+      return {error:true,errorKind:kind};
+    }
     if(at&&rt) return {access_token:at,refresh_token:rt};
     if(code) return {code:code};
-    return {error:true};
+    return {error:true,errorKind:"invalid"};
   }catch(e){ return null; }
 })();
 </script>
@@ -2409,8 +2438,13 @@ var SavedStore=(function(){
   try{ items=JSON.parse(window.localStorage.getItem(KEY)||"[]"); if(!Array.isArray(items)) items=[]; }catch(e){ items=[]; }
   items=items.filter(function(x){ return x&&typeof x.id==="string"&&/^[a-z0-9-]{1,120}$/.test(x.id); })
     .map(function(x){ return {id:(LEGACY_SLUGS[x.id]||x.id),savedAt:(typeof x.savedAt==="number"&&isFinite(x.savedAt))?x.savedAt:Date.now()}; });
-  function persist(){ try{ window.localStorage.setItem(KEY,JSON.stringify(items)); }catch(e){} }
+  var lastPersistOk=true;
+  function persist(){
+    try{ window.localStorage.setItem(KEY,JSON.stringify(items)); lastPersistOk=true; }
+    catch(e){ lastPersistOk=false; }
+  }
   return {
+    persistOk:function(){ return lastPersistOk; },
     has:function(id){ return items.some(function(x){return x.id===id;}); },
     toggle:function(id){
       if(this.has(id)){ items=items.filter(function(x){return x.id!==id;}); }
@@ -2561,7 +2595,12 @@ function renderSaved(){
   list.querySelectorAll("[data-remove]").forEach(function(btn){
     btn.addEventListener("click",function(){
       SavedStore.remove(btn.getAttribute("data-remove"));
+      var persistOk=SavedStore.persistOk();
       updateSaveBtn(); renderSaved();
+      if(!persistOk){
+        var st=document.getElementById("savedAccountStatus");
+        if(st) st.textContent="Se quitó de la lista, pero este navegador no dejó guardar el cambio (puede estar en modo privado o sin espacio). Al recargar podría reaparecer; inicia sesión para que tus historias se guarden en tu cuenta.";
+      }
     });
   });
   window.scrollTo(0,0); observeReveals(savedView);
@@ -2735,7 +2774,15 @@ function renderArchiveList(){
     Math.max.apply(null,ARTICLES.map(function(a){return a.year;}));
   var body=document.getElementById("archiveBody"); body.innerHTML="";
   if(!list.length){
-    body.innerHTML='<p class="empty">Sin resultados. Prueba con otro título, categoría o año.</p>'; return;
+    var filtros=[];
+    if(archiveState.q) filtros.push("la búsqueda «"+escHTML(archiveState.q)+"»");
+    if(archiveState.cat!=="Todas") filtros.push("la categoría "+escHTML(archiveState.cat));
+    if(archiveState.year!=="Todos") filtros.push("el año "+escHTML(archiveState.year));
+    if(archiveState.decade) filtros.push("la década de los años "+escHTML(archiveState.decade));
+    body.innerHTML='<p class="empty">Ningún artículo coincide con '+
+      (filtros.length?filtros.join(" + "):"esos filtros")+
+      '. Borra la búsqueda o elige «Todas las categorías» y «Todos los años» para ver el archivo completo.</p>';
+    return;
   }
   var byDecade={};
   list.forEach(function(a){ var d=decadeOf(a.year); (byDecade[d]=byDecade[d]||[]).push(a); });
@@ -2889,7 +2936,7 @@ function stopAudio(){
 }
 document.getElementById("audioBtn").addEventListener("click",function(){
   if(!("speechSynthesis" in window)){
-    document.getElementById("audioStatus").textContent="Este navegador no ofrece lectura en voz alta.";
+    document.getElementById("audioStatus").textContent="Este navegador no ofrece lectura en voz alta. Prueba en Safari o Chrome, o lee el artículo en pantalla.";
     return;
   }
   var a=byId[currentId]; if(!a) return;
@@ -2921,6 +2968,12 @@ document.getElementById("saveBtn").addEventListener("click",function(){
   if(!currentId) return;
   var nowSaved=SavedStore.toggle(currentId);
   updateSaveBtn();
+  if(!SavedStore.persistOk()){
+    document.getElementById("readerFeedback").textContent=nowSaved?
+      "Este navegador no dejó guardar la historia (puede estar en modo privado o sin espacio), así que al recargar se perderá. Inicia sesión para guardarla en tu cuenta.":
+      "Se retiró de la lista, pero este navegador no dejó guardar el cambio (puede estar en modo privado o sin espacio). Al recargar podría reaparecer.";
+    return;
+  }
   document.getElementById("readerFeedback").textContent=nowSaved?
     "Guardada. La encuentras en «Historias guardadas», en el menú.":
     "Retirada de tus historias guardadas.";
@@ -2948,8 +3001,10 @@ function copyText(text, feedbackEl, okMsg){
     var ta=document.createElement("textarea"); ta.value=text;
     ta.style.position="fixed"; ta.style.opacity="0";
     document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); done(); }
-    catch(e){ if(feedbackEl) feedbackEl.textContent=text; }
+    var copied=false;
+    try{ copied=document.execCommand("copy"); }catch(e){ copied=false; }
+    if(copied) done();
+    else if(feedbackEl) feedbackEl.textContent="Tu navegador no dejó copiar automáticamente. Copia el titular a mano: "+text;
     document.body.removeChild(ta);
   }
 }
@@ -3066,6 +3121,11 @@ function renderSearchResults(){
   });
   if(list.length&&list.length<=3) searchPageGrid.appendChild(searchAdCard());
   searchPageEmpty.hidden=list.length>0;
+  if(!list.length){
+    searchPageEmpty.textContent=q?
+      "Ninguna historia coincide con «"+q+"». Revisa la ortografía o prueba con una palabra más corta o más general, como «Chanel», «Met Gala» o «Street Style».":
+      "Sin resultados. Prueba con «Met Gala», «Chanel», «Street Style» o el nombre de una categoría.";
+  }
   searchPageMore.hidden=searchState.shown>=list.length;
 }
 function renderSearchPage(params){
@@ -3241,7 +3301,7 @@ function initSupabase(){
     establish.then(function(res){
       if(ret&&(ret.error||(res&&res.error))){
         if(location.hash!=="#/cuenta") location.hash="#/cuenta";
-        accountFeedback("Ese enlace ya no es válido o expiró. Pide uno nuevo con tu correo y ábrelo en cuanto llegue.");
+        accountFeedback(ret.error?authReturnMessage(ret):linkErrorMessage(res.error));
       }
       return supabaseClient.auth.getSession();
     }).then(function(res){
@@ -3253,10 +3313,10 @@ function initSupabase(){
         if(ret&&location.hash!=="#/cuenta") location.hash="#/cuenta";
         checkMfaStepUp().then(function(){ if(!mfaChallenge.pending) syncSavedStories(); });
       }
-    }).catch(function(){
+    }).catch(function(err){
       if(ret){
         if(location.hash!=="#/cuenta") location.hash="#/cuenta";
-        accountFeedback("Ese enlace ya no es válido o expiró. Pide uno nuevo con tu correo y ábrelo en cuanto llegue.");
+        accountFeedback(ret.error?authReturnMessage(ret):linkErrorMessage(err));
       }
     });
   }
@@ -3319,7 +3379,9 @@ function renderAccountSession(){
     if(oauthGrid) oauthGrid.hidden=false;
     var locked=Date.now()<loginGuard.lockedUntil;
     document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=locked; });
-    document.getElementById("accountSubmit").disabled=locked;
+    document.getElementById("accountSubmit").disabled=
+      locked||(!accountPasswordMode&&magicCooldownRemaining()>0);
+    updateSendCooldownUI();
   }
   updateAccountHeader();
 }
@@ -3328,10 +3390,12 @@ function renderAccountSession(){
    canvas, de un solo uso) que hay que resolver antes de enviar el
    formulario, campo trampa anti-bots y bloqueo temporal tras 5
    intentos fallidos con cuenta regresiva. Es la primera barrera:
-   el bloqueo definitivo siempre lo impone el servidor. Los
-   mensajes de error son genéricos: nunca revelan si un correo
+   el bloqueo definitivo siempre lo impone el servidor, que además
+   puede exigir su propio captcha (hCaptcha/Turnstile) validado en
+   el servidor. Cada error se explica en lenguaje simple y dice qué
+   corregir, sin mostrar datos técnicos y sin revelar si un correo
    tiene cuenta o no. */
-var loginGuard={fails:0,locks:0,lockedUntil:0,timer:null,MAX_FAILS:5,LOCK_STEPS:[60000,300000,900000],lastSendAt:0,lastCaptchaAt:0};
+var loginGuard={fails:0,locks:0,lockedUntil:0,timer:null,MAX_FAILS:5,LOCK_STEPS:[60000,300000,900000],lastSendAt:0,lastCaptchaAt:0,magicCooldownUntil:0,cooldownTimer:null};
 /* El contador de intentos fallidos y el bloqueo vigente se guardan
    en este navegador: recargar la página no los reinicia. Solo se
    guardan números (nunca correo ni contraseña) y caducan a las
@@ -3340,7 +3404,9 @@ var LOGIN_GUARD_KEY="latelier.loginGuard.v1";
 function persistLoginGuard(){
   try{ window.localStorage.setItem(LOGIN_GUARD_KEY,JSON.stringify({
     fails:loginGuard.fails,locks:loginGuard.locks,
-    lockedUntil:loginGuard.lockedUntil,updatedAt:Date.now()})); }catch(e){}
+    lockedUntil:loginGuard.lockedUntil,
+    magicCooldownUntil:loginGuard.magicCooldownUntil,
+    updatedAt:Date.now()})); }catch(e){}
 }
 function resetLoginGuard(keepLocks){
   loginGuard.fails=0; loginGuard.lockedUntil=0;
@@ -3357,18 +3423,25 @@ function resetLoginGuard(keepLocks){
   if(!isFinite(fails)||fails<0) fails=0;
   if(!isFinite(locks)||locks<0) locks=0;
   if(!isFinite(lockedUntil)||lockedUntil<0) lockedUntil=0;
-  if(lockedUntil<=now&&(!isFinite(updatedAt)||now-updatedAt>24*60*60*1000)){
+  var savedCooldown=Math.floor(Number(saved.magicCooldownUntil));
+  if(lockedUntil<=now&&!(isFinite(savedCooldown)&&savedCooldown>now)&&
+     (!isFinite(updatedAt)||now-updatedAt>24*60*60*1000)){
     try{ window.localStorage.removeItem(LOGIN_GUARD_KEY); }catch(e){}
     return;
   }
   loginGuard.fails=Math.min(fails,loginGuard.MAX_FAILS);
   loginGuard.locks=Math.min(locks,loginGuard.LOCK_STEPS.length);
   loginGuard.lockedUntil=lockedUntil;
+  var cooldownUntil=Math.floor(Number(saved.magicCooldownUntil));
+  if(isFinite(cooldownUntil)&&cooldownUntil>now)
+    loginGuard.magicCooldownUntil=Math.min(cooldownUntil,now+15*60*1000);
   if(loginGuard.lockedUntil<=now&&loginGuard.fails>=loginGuard.MAX_FAILS){
     loginGuard.fails=0; loginGuard.lockedUntil=0; persistLoginGuard();
   }
   if(loginGuard.lockedUntil>now)
     loginGuard.timer=setInterval(updateLockUI,250);
+  if(loginGuard.magicCooldownUntil>now)
+    loginGuard.cooldownTimer=setInterval(updateSendCooldownUI,250);
 })();
 var captchaCode="";
 function newCaptcha(){
@@ -3431,7 +3504,8 @@ function updateLockUI(){
     var mm=Math.floor(secs/60),ss=secs%60;
     if(notice) notice.hidden=false;
     if(text) text.textContent="Demasiados intentos fallidos. Espera "+
-      mm+":"+(ss<10?"0":"")+ss+" para volver a intentarlo.";
+      mm+":"+(ss<10?"0":"")+ss+" para volver a intentarlo. "+
+      "Mientras tanto puedes seguir leyendo la revista.";
     setLoginControlsDisabled(true);
   }else{
     if(notice) notice.hidden=true;
@@ -3440,7 +3514,8 @@ function updateLockUI(){
       resetLoginGuard(true);
       setLoginControlsDisabled(false);
       newCaptcha();
-      accountFeedback("Ya puedes intentarlo de nuevo. Resuelve el código de seguridad.");
+      updateSendCooldownUI();
+      accountFeedback("Ya terminó la pausa. Resuelve la verificación de seguridad e inténtalo de nuevo.");
     }
   }
 }
@@ -3459,8 +3534,12 @@ function registerLoginFailure(){
   persistLoginGuard();
   return false;
 }
-function loginIsLocked(){
-  if(Date.now()<loginGuard.lockedUntil){ updateLockUI(); return true; }
+function loginIsLocked(showMsg){
+  if(Date.now()<loginGuard.lockedUntil){
+    updateLockUI();
+    if(showMsg) accountFeedback(lockMessage());
+    return true;
+  }
   return false;
 }
 function cleanEmail(value){
@@ -3481,53 +3560,446 @@ function validEmail(email){
 /* Contraseñas largas y únicas al crear cuenta (el acceso con enlace
    mágico y con Google no usa contraseña). */
 function passwordProblem(password,email){
-  if(password.length<12) return "La contraseña necesita al menos 12 caracteres. Una frase larga funciona mejor.";
-  if(!/[a-záéíóúñ]/.test(password)||!/[A-ZÁÉÍÓÚÑ]/.test(password)||
-     !/[0-9]/.test(password)||!/[\W_]/.test(password))
-    return "Combina mayúsculas, minúsculas, números y un símbolo en tu contraseña.";
+  if(!password)
+    return "Escribe una contraseña para crear tu cuenta: mínimo 12 caracteres con mayúsculas, minúsculas, números y un símbolo.";
+  if(password.length<12)
+    return "Tu contraseña tiene "+password.length+" caracteres y necesita al menos 12: agrega "+
+      (12-password.length)+" más. Una frase larga y única funciona mejor.";
+  var missing=[];
+  if(!/[A-ZÁÉÍÓÚÑ]/.test(password)) missing.push("una mayúscula");
+  if(!/[a-záéíóúñ]/.test(password)) missing.push("una minúscula");
+  if(!/[0-9]/.test(password)) missing.push("un número");
+  if(!/[\W_]/.test(password)) missing.push("un símbolo, como !, ? o #");
+  if(missing.length){
+    var list=missing.length===1?missing[0]:
+      missing.slice(0,-1).join(", ")+" y "+missing[missing.length-1];
+    return "A tu contraseña le falta "+list+". Agrégalo y vuelve a intentarlo.";
+  }
   var lower=password.toLowerCase();
   var weak=["password","contraseña","contrasena","latelier","123456","qwerty","abcdef"];
   for(var i=0;i<weak.length;i++)
-    if(lower.indexOf(weak[i])>-1) return "Esa contraseña es demasiado fácil de adivinar. Prueba con una frase larga y única.";
+    if(lower.indexOf(weak[i])>-1) return "Esa contraseña es demasiado fácil de adivinar. Prueba con una frase larga y única, distinta de las que usas en otros sitios.";
   var local=(email||"").split("@")[0];
   if(local.length>=4&&lower.indexOf(local)>-1)
-    return "Tu contraseña no puede contener tu correo. Prueba con una frase larga y única.";
+    return "Tu contraseña contiene tu correo y así es fácil de adivinar. Prueba con una frase larga y única que no lo mencione.";
   return "";
 }
 /* Antes de enviar: bloqueo vigente, campo trampa y captcha.
-   Devuelve true si se puede enviar; si no, ya avisó y contó el fallo. */
+   Si hay captcha de servidor configurado, manda ese: el token lo
+   valida Supabase en el servidor y el código visual local ni se
+   muestra. Si no, el código visual es solo la primera barrera.
+   Olvidar el código o escribirlo incompleto no cuenta como intento
+   fallido: solo cuenta equivocarlo. Devuelve true si se puede enviar. */
 function guardBeforeSend(){
-  if(loginIsLocked()) return false;
-  if(Date.now()-loginGuard.lastSendAt<2500){
-    accountFeedback("Espera un momento antes de volver a intentarlo.");
+  if(loginIsLocked(true)) return false;
+  var sinceSend=Date.now()-loginGuard.lastSendAt;
+  if(sinceSend<2500){
+    var waitSecs=Math.max(1,Math.ceil((2500-sinceSend)/1000));
+    accountFeedback("Espera "+waitSecs+(waitSecs===1?" segundo":" segundos")+
+      " antes de volver a intentarlo.");
     return false;
   }
   var hp=document.getElementById("accountHoneypot");
   if(hp&&hp.value){
-    var lockedHp=registerLoginFailure(); newCaptcha();
-    accountFeedback(lockedHp?"Acceso bloqueado temporalmente por demasiados intentos fallidos.":"No pudimos completar el acceso. Revisa tus datos e inténtalo de nuevo.");
+    newCaptcha(); resetServerCaptcha();
+    failWithMessage("La verificación de seguridad no pasó. Recarga la página, complétala de nuevo e inténtalo otra vez.");
     return false;
   }
-  if(!captchaOk()){
-    var locked=registerLoginFailure(); newCaptcha();
-    accountFeedback(locked?"Acceso bloqueado temporalmente por demasiados intentos fallidos.":"El código de seguridad no coincide. Escribe el código nuevo de la imagen.");
+  if(serverCaptchaConfig()){
+    if(serverCaptcha.loadFailed){
+      accountFeedback("La verificación de seguridad no cargó. Revisa tu conexión, recarga la página e inténtalo de nuevo; también puedes entrar con Google.");
+      return false;
+    }
+    if(serverCaptcha.widgetId===null){
+      initServerCaptcha();
+      accountFeedback("La verificación de seguridad se está cargando. Espera un momento, complétala y luego continúa.");
+      return false;
+    }
+    if(!serverCaptcha.token){
+      accountFeedback("Falta completar la verificación de seguridad. Complétala y luego toca continuar.");
+      var widget=document.getElementById("serverCaptchaWidget");
+      if(widget) widget.focus();
+      return false;
+    }
+  }else{
     var input=document.getElementById("accountCaptchaInput");
-    if(input&&!locked) input.focus();
-    return false;
+    var value=(input?input.value:"").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    if(!value){
+      markInvalid("accountCaptchaInput");
+      accountFeedback("Falta el código de seguridad: escribe los 5 caracteres de la imagen para continuar.");
+      return false;
+    }
+    if(value.length<5){
+      markInvalid("accountCaptchaInput");
+      accountFeedback("El código de seguridad tiene 5 caracteres y escribiste "+value.length+
+        ". Completa los que faltan mirando la imagen.");
+      return false;
+    }
+    if(value.slice(0,5)!==captchaCode){
+      newCaptcha();
+      failWithMessage("Ese código de seguridad no coincide con la imagen. Te pusimos uno nuevo: cópialo tal cual, sin espacios.");
+      if(Date.now()>=loginGuard.lockedUntil){
+        var again=document.getElementById("accountCaptchaInput");
+        if(again) again.focus();
+      }
+      return false;
+    }
+    clearInvalid("accountCaptchaInput");
+    newCaptcha(); /* el código es de un solo uso */
   }
-  newCaptcha(); /* el código es de un solo uso */
   loginGuard.lastSendAt=Date.now();
   return true;
 }
-var GENERIC_AUTH_ERROR="No pudimos completar el acceso. Revisa tus datos e inténtalo de nuevo.";
+/* ===== Errores claros, sin datos técnicos y sin revelar cuentas =====
+   Cada fallo dice qué pasó en lenguaje simple y qué corregir. Los
+   errores del servidor se clasifican por dentro (código y estado) y
+   nunca se muestra su texto técnico. Donde revelar la causa diría si
+   un correo tiene cuenta, el mensaje es condicional («si ya creaste
+   tu cuenta…») y sirve igual en ambos casos. */
+function formatWait(secs){
+  secs=Math.max(0,Math.ceil(secs));
+  if(secs<60) return secs+(secs===1?" segundo":" segundos");
+  var m=Math.floor(secs/60),r=secs%60;
+  return m+":"+(r<10?"0":"")+r;
+}
+function lockMessage(){
+  return "Demasiados intentos fallidos. Espera "+
+    formatWait((loginGuard.lockedUntil-Date.now())/1000)+
+    " para volver a intentarlo. Mientras tanto puedes seguir leyendo la revista.";
+}
+function attemptsLeftText(){
+  var left=loginGuard.MAX_FAILS-loginGuard.fails;
+  if(left<=0) return "";
+  var mins=loginGuard.LOCK_STEPS[Math.min(loginGuard.locks,loginGuard.LOCK_STEPS.length-1)]/60000;
+  return " Te queda"+(left===1?"":"n")+" "+left+" intento"+(left===1?"":"s")+
+    " antes de una pausa de "+mins+(mins===1?" minuto":" minutos")+".";
+}
+/* Cuenta el fallo y avisa: o el mensaje con los intentos que quedan,
+   o el bloqueo con su tiempo de espera exacto. */
+function failWithMessage(msg){
+  if(registerLoginFailure()) accountFeedback(lockMessage());
+  else accountFeedback(msg+attemptsLeftText());
+}
+function markInvalid(id){
+  var el=document.getElementById(id);
+  if(!el) return;
+  el.setAttribute("aria-invalid","true");
+  el.focus();
+}
+function clearInvalid(id){
+  var el=document.getElementById(id);
+  if(el) el.removeAttribute("aria-invalid");
+}
+["accountEmailInput","accountPasswordInput","accountCaptchaInput",
+ "mfaCodeInput","mfaChallengeInput"].forEach(function(id){
+  var el=document.getElementById(id);
+  if(el) el.addEventListener("input",function(){ clearInvalid(id); });
+});
+/* Qué le pasa al correo, dicho en concreto. "" si está bien. */
+function emailProblem(raw){
+  var value=String(raw||"").trim();
+  if(!value)
+    return "Escribe tu correo electrónico para continuar, por ejemplo tu@correo.com.";
+  if(/\s/.test(value))
+    return "Tu correo tiene un espacio en medio. Quítalo y revisa que quede como tu@correo.com.";
+  var parts=value.split("@");
+  if(parts.length===1)
+    return "A tu correo le falta la @. Escríbelo completo, por ejemplo tu@correo.com.";
+  if(parts.length>2)
+    return "Tu correo tiene más de una @. Deja solo una, por ejemplo tu@correo.com.";
+  if(!parts[0])
+    return "A tu correo le falta la parte antes de la @, por ejemplo tu@correo.com.";
+  if(!parts[1])
+    return "A tu correo le falta el dominio después de la @, por ejemplo gmail.com.";
+  if(parts[1].indexOf(".")===-1)
+    return "Al dominio de tu correo le falta el final, como .com o .mx. Revisa la parte después de la @.";
+  if(!validEmail(cleanEmail(value)))
+    return "Ese correo no parece válido. Revisa cada letra y que quede como tu@correo.com.";
+  return "";
+}
+function clientUnavailableMessage(){
+  if(window.navigator&&navigator.onLine===false)
+    return "Parece que no tienes conexión a internet. Revisa tu conexión e inténtalo de nuevo.";
+  return "El acceso no está disponible en este momento y no es tu culpa. Espera unos minutos e inténtalo de nuevo, o sigue leyendo la revista mientras tanto.";
+}
+function authReturnMessage(ret){
+  if(ret&&ret.errorKind==="cancel")
+    return "Cancelaste el acceso con Google. No pasa nada: puedes intentarlo de nuevo o entrar con tu correo.";
+  if(ret&&ret.errorKind==="expired")
+    return "Ese enlace ya venció. Pide uno nuevo con tu correo y ábrelo en cuanto llegue; cada enlace sirve una sola vez.";
+  return "Ese enlace ya se usó o ya no es válido. Pide uno nuevo con tu correo y ábrelo en cuanto llegue; cada enlace sirve una sola vez.";
+}
+function linkErrorMessage(err){
+  var text=String((err&&err.message)||"").toLowerCase();
+  var code=String((err&&err.code)||"").toLowerCase();
+  if(/expired|otp_expired|invalid.*token|token.*invalid/.test(text+" "+code))
+    return "Ese enlace ya venció o ya se usó. Pide uno nuevo con tu correo y ábrelo en cuanto llegue; cada enlace sirve una sola vez.";
+  if(/fetch|network|load failed/.test(text)||(window.navigator&&navigator.onLine===false))
+    return "Parece que se cortó tu conexión al abrir el enlace. Revisa tu internet y vuelve a abrir el enlace de tu correo; si ya no sirve, pide uno nuevo.";
+  return "No pudimos completar tu acceso con ese enlace. Pide uno nuevo con tu correo y ábrelo en cuanto llegue.";
+}
+/* Clasifica un error de acceso y devuelve el mensaje para la persona.
+   count: si cuenta como intento fallido (solo fallos de credenciales
+   o de captcha; la red, el servidor y los límites no castigan).
+   cooldown: segundos de enfriamiento antes de pedir otro enlace. */
+function authErrorInfo(err,context){
+  var code=String((err&&err.code)||"").toLowerCase();
+  var text=String((err&&err.message)||"").toLowerCase();
+  var status=Number(err&&err.status)||0;
+  var both=code+" "+text;
+  var emailContext=(context==="magic"||context==="signup");
+  if(err&&err.latKind==="timeout"){
+    return {count:false,cooldown:emailContext?60:0,msg:emailContext?
+      "Tu conexión tardó demasiado y no recibimos respuesta. Revisa tu internet; si pediste un enlace, puede que igual te haya llegado: revisa tu correo y la carpeta de spam antes de pedir otro.":
+      "Tu conexión tardó demasiado y no recibimos respuesta. Revisa tu internet e inténtalo de nuevo."};
+  }
+  if((err&&err.latKind==="network")||/failed to fetch|networkerror|load failed|network request failed/.test(text)||
+     (window.navigator&&navigator.onLine===false)){
+    return {count:false,cooldown:0,msg:emailContext?
+      "Parece que se cortó tu conexión y no pudimos enviar el enlace. Revisa tu internet e inténtalo de nuevo; si el enlace te llegó igual, ábrelo desde tu correo.":
+      "Parece que se cortó tu conexión. Revisa tu internet e inténtalo de nuevo."};
+  }
+  if(/captcha/.test(both)){
+    return {count:true,cooldown:0,msg:
+      "La verificación de seguridad no pasó o venció. Complétala de nuevo y vuelve a intentarlo."};
+  }
+  if(status===429||/rate limit|too many|over_email_send_rate_limit|over_request_rate_limit|for security purposes/.test(both)){
+    var secsMatch=text.match(/after (\d+) seconds/);
+    var secs=secsMatch?Number(secsMatch[1]):0;
+    if(emailContext){
+      return {count:false,cooldown:Math.max(60,secs),msg:
+        "Pediste varios enlaces seguidos y el servidor pidió una pausa. Espera "+
+        formatWait(Math.max(60,secs))+
+        " antes de pedir otro; el último enlace que te llegó sigue sirviendo: búscalo en tu correo o en la carpeta de spam."};
+    }
+    return {count:false,cooldown:0,msg:
+      "Hubo demasiados intentos seguidos y el servidor pidió una pausa. Espera unos minutos y vuelve a intentarlo."};
+  }
+  if(/invalid_credentials|invalid login credentials/.test(both)){
+    return {count:true,cooldown:0,msg:
+      "El correo o la contraseña no coinciden. Revisa que el correo esté bien escrito y que la contraseña sea la de tu cuenta, ojo con las mayúsculas. Si no la recuerdas, toca «Prefiero un enlace mágico a mi correo» y entras sin contraseña."};
+  }
+  if(/email_not_confirmed|email not confirmed/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Si ya creaste tu cuenta, primero abre el enlace de confirmación que te enviamos a tu correo y revisa la carpeta de spam. Si no lo encuentras, toca «Prefiero un enlace mágico a mi correo» y te mandamos uno nuevo."};
+  }
+  if(/weak_password|password should|password is too|at least \d+ characters/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Esa contraseña no cumple los requisitos: mínimo 12 caracteres con mayúsculas, minúsculas, números y un símbolo. Elige una frase larga y única y vuelve a intentarlo."};
+  }
+  if(/user_already_exists|email_exists|already registered|already exists/.test(both)){
+    return {count:false,cooldown:60,neutral:true,msg:
+      "Si ese correo ya tenía cuenta o acaba de crearse, revisa tu bandeja y la carpeta de spam: te enviamos un enlace para entrar. Si no llega, espera 1 minuto y entra con un enlace mágico."};
+  }
+  if(/validation_failed|unable to validate email|invalid email|email address.*invalid/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Ese correo no parece válido. Revisa cada letra y que quede completo, por ejemplo tu@correo.com."};
+  }
+  if(/signup_disabled|signups not allowed/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Crear cuenta con contraseña no está disponible ahora mismo. Entra con un enlace a tu correo o con Google mientras tanto."};
+  }
+  if(/provider_disabled|provider is not enabled|unsupported provider|oauth_provider_not_supported/.test(both)){
+    return {count:false,cooldown:0,msg:context==="google"?
+      "El acceso con Google no está disponible ahora mismo. Entra con tu correo mientras tanto.":
+      "Esa forma de acceso no está disponible ahora mismo. Prueba con tu correo o con Google."};
+  }
+  if(/otp_expired|token.*expired|expired.*token/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Ese enlace ya venció. Pide uno nuevo con tu correo y ábrelo en cuanto llegue; cada enlace sirve una sola vez."};
+  }
+  if(/jwt|session.*(expired|missing)|refresh token/.test(both)){
+    return {count:false,cooldown:0,msg:
+      "Tu sesión venció. Vuelve a iniciar sesión para continuar."};
+  }
+  if(status>=500){
+    return {count:false,cooldown:0,msg:
+      "El servicio de acceso no respondió bien y no es tu culpa. Espera unos minutos e inténtalo de nuevo"+
+      (context==="google"?", o entra con tu correo mientras tanto.":
+       emailContext?", o entra con Google mientras tanto.":
+       ", o entra con un enlace mágico a tu correo.")};
+  }
+  if(context==="password"){
+    return {count:true,cooldown:0,msg:
+      "No pudimos iniciar tu sesión. Revisa que el correo y la contraseña estén bien escritos e inténtalo de nuevo; si no recuerdas tu contraseña, usa el enlace mágico a tu correo."};
+  }
+  if(context==="google"){
+    return {count:false,cooldown:0,msg:
+      "No pudimos abrir el acceso con Google. Inténtalo de nuevo o entra con tu correo mientras tanto."};
+  }
+  if(context==="signup"){
+    return {count:false,cooldown:60,msg:
+      "No pudimos crear tu cuenta. Revisa que tu correo esté bien escrito y que la contraseña cumpla los requisitos; espera 1 minuto e inténtalo de nuevo, o entra con un enlace mágico o con Google."};
+  }
+  return {count:false,cooldown:60,msg:
+    "No pudimos enviarte el enlace. Revisa que tu correo esté bien escrito, espera 1 minuto e inténtalo de nuevo; también puedes entrar con Google."};
+}
+function handleAuthError(err,context){
+  var info=authErrorInfo(err,context);
+  resetServerCaptcha();
+  /* El código visual es de un solo uso: al reintentar hay uno nuevo. */
+  if(context!=="google"&&!info.neutral&&!serverCaptchaConfig())
+    info.msg+=" Resuelve el código de seguridad nuevo para reintentar.";
+  if(info.cooldown) startMagicCooldown(info.cooldown);
+  if(info.count) failWithMessage(info.msg);
+  else accountFeedback(info.msg,info.neutral?"ok":undefined);
+  return info;
+}
+/* ===== Captcha de servidor (hCaptcha / Turnstile vía Supabase) =====
+   Solo se activa si la configuración trae la clave pública de sitio.
+   El widget oficial genera un token de un solo uso que viaja como
+   captchaToken y Supabase lo valida en el servidor con la clave
+   secreta, que nunca está en esta página. Sin clave configurada no
+   se carga ningún script de terceros y queda el código visual local
+   como primera barrera. El acceso con Google no usa este captcha:
+   lo protege el propio Google. */
+var serverCaptcha={token:"",widgetId:null,loading:false,loadFailed:false};
+function serverCaptchaConfig(){
+  var c=window.LATELIER_SUPABASE||{};
+  var key=String(c.captchaSiteKey||"").trim();
+  var provider=String(c.captchaProvider||"").trim().toLowerCase();
+  if(!key||(provider!=="hcaptcha"&&provider!=="turnstile")) return null;
+  return {siteKey:key,provider:provider};
+}
+function serverCaptchaApi(cfg){
+  return cfg.provider==="hcaptcha"?window.hcaptcha:window.turnstile;
+}
+function initServerCaptcha(){
+  var cfg=serverCaptchaConfig();
+  var localBlock=document.getElementById("localCaptchaBlock");
+  var wrap=document.getElementById("serverCaptchaWrap");
+  if(!cfg){
+    if(wrap) wrap.hidden=true;
+    if(localBlock) localBlock.hidden=false;
+    return;
+  }
+  if(localBlock) localBlock.hidden=true;
+  if(wrap) wrap.hidden=false;
+  if(serverCaptcha.widgetId!==null||serverCaptcha.loading||serverCaptcha.loadFailed) return;
+  serverCaptcha.loading=true;
+  var script=document.createElement("script");
+  script.src=cfg.provider==="hcaptcha"?
+    "https://js.hcaptcha.com/1/api.js?render=explicit":
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async=true; script.defer=true;
+  script.onload=function(){
+    serverCaptcha.loading=false;
+    var api=serverCaptchaApi(cfg);
+    if(!api||!api.render){
+      serverCaptcha.loadFailed=true;
+      accountFeedback("La verificación de seguridad no cargó. Revisa tu conexión, recarga la página e inténtalo de nuevo; también puedes entrar con Google.");
+      return;
+    }
+    try{
+      serverCaptcha.widgetId=api.render("serverCaptchaWidget",{
+        sitekey:cfg.siteKey,
+        callback:function(token){ serverCaptcha.token=token; },
+        "expired-callback":function(){
+          serverCaptcha.token="";
+          accountFeedback("La verificación de seguridad venció. Complétala de nuevo y luego continúa.");
+        },
+        "error-callback":function(){
+          serverCaptcha.token="";
+          accountFeedback("La verificación de seguridad tuvo un problema. Complétala de nuevo o entra con Google.");
+        }
+      });
+    }catch(e){
+      serverCaptcha.loadFailed=true;
+      accountFeedback("La verificación de seguridad no cargó. Revisa tu conexión, recarga la página e inténtalo de nuevo; también puedes entrar con Google.");
+    }
+  };
+  script.onerror=function(){
+    serverCaptcha.loading=false;
+    serverCaptcha.loadFailed=true;
+    accountFeedback("La verificación de seguridad no cargó. Revisa tu conexión, recarga la página e inténtalo de nuevo; también puedes entrar con Google.");
+  };
+  document.head.appendChild(script);
+}
+function resetServerCaptcha(){
+  serverCaptcha.token="";
+  var cfg=serverCaptchaConfig();
+  if(!cfg||serverCaptcha.widgetId===null) return;
+  var api=serverCaptchaApi(cfg);
+  if(api&&api.reset){ try{ api.reset(serverCaptcha.widgetId); }catch(e){} }
+}
+function withCaptchaToken(options){
+  var cfg=serverCaptchaConfig();
+  if(cfg&&serverCaptcha.token) options.captchaToken=serverCaptcha.token;
+  return options;
+}
+/* ===== Límite de envíos de enlace: enfriamiento de 60 segundos =====
+   Tras enviar un enlace mágico o de confirmación hay que esperar
+   60 segundos para pedir otro, con cuenta regresiva visible. El
+   enfriamiento se guarda en este navegador: recargar no lo reinicia.
+   Entrar con contraseña o con Google no espera. */
+var sendCooldownWasActive=false;
+function magicCooldownRemaining(){
+  return Math.max(0,Math.ceil((loginGuard.magicCooldownUntil-Date.now())/1000));
+}
+function startMagicCooldown(seconds){
+  loginGuard.magicCooldownUntil=Date.now()+Math.max(60,seconds||60)*1000;
+  persistLoginGuard();
+  updateSendCooldownUI();
+}
+function updateSendCooldownUI(){
+  var el=document.getElementById("sendCooldown");
+  var submit=document.getElementById("accountSubmit");
+  var signUpBtn=document.getElementById("accountSignUp");
+  var remaining=magicCooldownRemaining();
+  if(remaining>0){
+    sendCooldownWasActive=true;
+    if(signUpBtn) signUpBtn.disabled=true;
+    if(el){
+      el.hidden=accountPasswordMode;
+      el.textContent="Podrás pedir otro enlace en "+formatWait(remaining)+
+        ". Revisa tu correo y la carpeta de spam: el enlace que te enviamos sigue sirviendo.";
+    }
+    if(submit&&!accountPasswordMode) submit.disabled=true;
+    if(!loginGuard.cooldownTimer)
+      loginGuard.cooldownTimer=setInterval(updateSendCooldownUI,250);
+  }else{
+    if(loginGuard.cooldownTimer){
+      clearInterval(loginGuard.cooldownTimer);
+      loginGuard.cooldownTimer=null;
+    }
+    if(el&&sendCooldownWasActive){
+      el.hidden=accountPasswordMode;
+      el.textContent="Ya puedes pedir otro enlace si el anterior no llegó.";
+    }
+    sendCooldownWasActive=false;
+    if(signUpBtn&&Date.now()>=loginGuard.lockedUntil) signUpBtn.disabled=false;
+    if(submit&&Date.now()>=loginGuard.lockedUntil&&!supabaseUser)
+      submit.disabled=false;
+  }
+}
+function magicCooldownBlocks(){
+  var remaining=magicCooldownRemaining();
+  if(remaining<=0) return false;
+  accountFeedback("Ya te enviamos un enlace hace poco. Espera "+formatWait(remaining)+
+    " para pedir otro y revisa tu correo y la carpeta de spam mientras tanto.");
+  updateSendCooldownUI();
+  return true;
+}
+function syncErrorMessage(err){
+  var text=String((err&&err.message)||"").toLowerCase();
+  var status=Number(err&&err.status)||0;
+  if(status===401||status===403||/jwt|session|refresh token/.test(text))
+    return "Tu sesión venció, así que tus historias no se sincronizaron. Siguen guardadas en este navegador; vuelve a iniciar sesión para sincronizarlas.";
+  if(/fetch|network|load failed/.test(text)||(window.navigator&&navigator.onLine===false))
+    return "Sin conexión por ahora: tus historias siguen guardadas en este navegador, no se perdió nada, y se sincronizarán en tu próximo acceso.";
+  return "Tus historias están guardadas en este navegador, no se perdió nada. La sincronización se reintentará en tu próximo acceso.";
+}
+
 function renderAccount(){
   stopAudio(); hideAllViews();
   accountView.hidden=false; document.body.classList.add("account-mode");
   siteFooter.hidden=true; if(adBanner) adBanner.hidden=true; fadeIn(accountView);
   document.title="Inicia sesión — L’Atelier";
   initSupabase(); renderAccountSession();
+  initServerCaptcha();
   if(!captchaCode) newCaptcha();
   updateLockUI();
+  updateSendCooldownUI();
   window.scrollTo(0,0);
   document.getElementById("accountTitle").focus({preventScroll:true});
 }
@@ -3538,7 +4010,7 @@ function syncSavedStories(){
   supabaseClient.from("saved_stories").select("article_id,saved_at")
     .eq("user_id",supabaseUser.id)
     .then(function(res){
-      if(res.error){ if(status) status.textContent="Tus historias están guardadas en este navegador. La sincronización se reintentará en tu próximo acceso."; return; }
+      if(res.error){ if(status) status.textContent=syncErrorMessage(res.error); return; }
       var remote={};
       (res.data||[]).forEach(function(r){ remote[r.article_id]=r.saved_at; });
       var local=SavedStore.list(), merged=[], seen={};
@@ -3559,26 +4031,45 @@ function syncSavedStories(){
       if(toUpload.length){
         supabaseClient.from("saved_stories")
           .upsert(toUpload,{onConflict:"user_id,article_id"})
-          .then(function(up){ if(up.error&&status) status.textContent="Tus historias están guardadas en este navegador. La sincronización se reintentará en tu próximo acceso."; else done(); });
+          .then(function(up){
+            if(up.error){ if(status) status.textContent=syncErrorMessage(up.error); }
+            else done();
+          }).catch(function(err){ if(status) status.textContent=syncErrorMessage(err); });
       }else done();
-    });
+    }).catch(function(err){ if(status) status.textContent=syncErrorMessage(err); });
 }
 window.__latelierSavedChanged=function(id,nowSaved){
   if(!supabaseClient||!supabaseUser) return;
-  if(nowSaved){
+  function notifyProblem(err){
+    var msg=(nowSaved?
+      "Se guardó en este navegador, pero no se pudo sincronizar con tu cuenta. ":
+      "Se quitó en este navegador, pero no se pudo sincronizar con tu cuenta. ")+
+      syncErrorMessage(err);
+    var savedStatus=document.getElementById("savedAccountStatus");
+    var readerFeedback=document.getElementById("readerFeedback");
+    if(!savedView.hidden&&savedStatus) savedStatus.textContent=msg;
+    else if(readerFeedback) readerFeedback.textContent=msg;
+  }
+  var request=nowSaved?
     supabaseClient.from("saved_stories").upsert(
       {user_id:supabaseUser.id,article_id:id,saved_at:new Date().toISOString()},
-      {onConflict:"user_id,article_id"}).then(function(){});
-  }else{
+      {onConflict:"user_id,article_id"}):
     supabaseClient.from("saved_stories").delete()
-      .eq("user_id",supabaseUser.id).eq("article_id",id).then(function(){});
-  }
+      .eq("user_id",supabaseUser.id).eq("article_id",id);
+  request.then(function(res){ if(res.error) notifyProblem(res.error); })
+    .catch(notifyProblem);
 };
 document.getElementById("accountCaptchaRefresh").addEventListener("click",function(){
-  if(loginIsLocked()) return;
-  if(Date.now()-loginGuard.lastCaptchaAt<1500) return;
+  if(loginIsLocked(true)) return;
+  var sinceRefresh=Date.now()-loginGuard.lastCaptchaAt;
+  if(sinceRefresh<1500){
+    accountFeedback("Espera un segundo para pedir otro código de seguridad.");
+    return;
+  }
   loginGuard.lastCaptchaAt=Date.now();
   newCaptcha();
+  clearInvalid("accountCaptchaInput");
+  accountFeedback("Te pusimos un código nuevo. Cópialo tal cual, sin espacios.");
   document.getElementById("accountCaptchaInput").focus();
 });
 document.getElementById("cookiePrefsBtn").addEventListener("click",function(){
@@ -3588,76 +4079,107 @@ document.getElementById("cookiePrefsBtn").addEventListener("click",function(){
 });
 document.getElementById("accountForm").addEventListener("submit",function(e){
   e.preventDefault();
-  if(loginIsLocked()) return;
-  var email=cleanEmail(document.getElementById("accountEmailInput").value);
-  if(!validEmail(email)){
-    document.getElementById("accountEmailInput").setAttribute("aria-invalid","true");
-    accountFeedback("Revisa tu correo: parece incompleto."); return;
+  if(loginIsLocked(true)) return;
+  var problem=emailProblem(document.getElementById("accountEmailInput").value);
+  if(problem){
+    markInvalid("accountEmailInput");
+    accountFeedback(problem);
+    return;
   }
-  document.getElementById("accountEmailInput").removeAttribute("aria-invalid");
+  clearInvalid("accountEmailInput");
+  var email=cleanEmail(document.getElementById("accountEmailInput").value);
   var password=document.getElementById("accountPasswordInput").value;
-  if(accountPasswordMode&&!password){ accountFeedback("Escribe tu contraseña."); return; }
-  if(!guardBeforeSend()) return; /* captcha + anti-bots antes de enviar */
+  if(accountPasswordMode&&!password){
+    markInvalid("accountPasswordInput");
+    accountFeedback("Escribe tu contraseña para iniciar sesión. Si no la recuerdas, toca «Prefiero un enlace mágico a mi correo» y entras sin contraseña.");
+    return;
+  }
+  clearInvalid("accountPasswordInput");
+  if(!accountPasswordMode&&magicCooldownBlocks()) return;
   var client=initSupabase();
-  if(!client){ accountFeedback("El inicio de sesión no está disponible en este momento. Inténtalo más tarde."); return; }
+  if(!client){ accountFeedback(clientUnavailableMessage()); return; }
+  if(!guardBeforeSend()) return; /* captcha + anti-bots antes de enviar */
   var submit=document.getElementById("accountSubmit");
-  submit.disabled=true; accountFeedback("Enviando…");
+  submit.disabled=true;
+  accountFeedback(accountPasswordMode?"Iniciando sesión…":"Enviando tu enlace…");
   var settled=false;
   var finish=function(err,okMsg){
     if(settled) return; settled=true;
-    submit.disabled=Date.now()<loginGuard.lockedUntil;
     if(err){
-      /* Error genérico: no revela si el correo tiene cuenta.
-         Solo se distingue el límite de envíos, que no revela nada. */
-      var rateLimited=err&&(err.status===429||/rate limit|too many/i.test(err.message||""));
-      if(!registerLoginFailure()){
-        accountFeedback(rateLimited?
-          "Pediste varios enlaces seguidos. Espera unos minutos y vuelve a intentarlo.":
-          GENERIC_AUTH_ERROR);
-      }
+      handleAuthError(err,accountPasswordMode?"password":"magic");
     }else{
       resetLoginGuard(false);
+      resetServerCaptcha();
+      if(!accountPasswordMode) startMagicCooldown(60);
       accountFeedback(okMsg,"ok");
     }
+    submit.disabled=Date.now()<loginGuard.lockedUntil||
+      (!accountPasswordMode&&magicCooldownRemaining()>0);
   };
   /* Si la red no responde, el botón nunca queda muerto sin aviso. */
-  setTimeout(function(){ finish(true); },20000);
+  setTimeout(function(){ finish({latKind:"timeout"}); },20000);
   if(accountPasswordMode){
-    client.auth.signInWithPassword({email:email,password:password}).then(function(res){
+    client.auth.signInWithPassword({email:email,password:password,
+      options:withCaptchaToken({})}).then(function(res){
       finish(res.error,"Sesión iniciada. Bienvenida a L’Atelier.");
       if(!res.error) renderAccountSession();
-    }).catch(function(){ finish(true); });
+    }).catch(function(){ finish({latKind:"network"}); });
   }else{
-    client.auth.signInWithOtp({email:email,options:{emailRedirectTo:accountRedirectUrl()}})
+    client.auth.signInWithOtp({email:email,
+      options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
       .then(function(res){
-        finish(res.error,"Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam.");
-      }).catch(function(){ finish(true); });
+        finish(res.error,"Te enviamos un enlace a tu correo ("+email+"). Ábrelo para entrar; si no lo ves, revisa la carpeta de spam. Si no llega, podrás pedir otro en 1 minuto.");
+      }).catch(function(){ finish({latKind:"network"}); });
   }
 });
 document.getElementById("accountSignUp").addEventListener("click",function(){
-  if(loginIsLocked()) return;
+  if(loginIsLocked(true)) return;
+  var problem=emailProblem(document.getElementById("accountEmailInput").value);
+  if(problem){
+    markInvalid("accountEmailInput");
+    accountFeedback(problem);
+    return;
+  }
+  clearInvalid("accountEmailInput");
   var email=cleanEmail(document.getElementById("accountEmailInput").value);
   var password=document.getElementById("accountPasswordInput").value;
-  if(!validEmail(email)){ accountFeedback("Revisa tu correo: parece incompleto."); return; }
-  var problem=passwordProblem(password,email);
-  if(problem){ accountFeedback(problem); return; }
-  if(!guardBeforeSend()) return;
+  var pwProblem=passwordProblem(password,email);
+  if(pwProblem){
+    markInvalid("accountPasswordInput");
+    accountFeedback(pwProblem);
+    return;
+  }
+  clearInvalid("accountPasswordInput");
+  if(magicCooldownBlocks()) return;
   var client=initSupabase();
-  if(!client){ accountFeedback("El registro no está disponible en este momento. Inténtalo más tarde."); return; }
+  if(!client){ accountFeedback(clientUnavailableMessage()); return; }
+  if(!guardBeforeSend()) return;
+  var signUpBtn=document.getElementById("accountSignUp");
+  var submit=document.getElementById("accountSubmit");
+  signUpBtn.disabled=true; submit.disabled=true;
   accountFeedback("Creando tu cuenta…");
-  client.auth.signUp({email:email,password:password,options:{emailRedirectTo:accountRedirectUrl()}})
-    .then(function(res){
-      if(res.error){
-        if(!registerLoginFailure()) accountFeedback(GENERIC_AUTH_ERROR);
-      }else{
-        resetLoginGuard(false);
-        /* Genérico también al registrar: no confirma si ya existía. */
-        accountFeedback("Te enviamos un enlace a tu correo para confirmar tu cuenta y entrar.","ok");
-        renderAccountSession();
-      }
-    }).catch(function(){
-      if(!registerLoginFailure()) accountFeedback(GENERIC_AUTH_ERROR);
-    });
+  var settled=false;
+  var finish=function(err){
+    if(settled) return; settled=true;
+    signUpBtn.disabled=Date.now()<loginGuard.lockedUntil;
+    if(err){
+      handleAuthError(err,"signup");
+    }else{
+      resetLoginGuard(false);
+      resetServerCaptcha();
+      startMagicCooldown(60);
+      /* Condicional también al registrar: no confirma si ya existía. */
+      accountFeedback("Si ese correo puede registrarse, te enviamos un enlace para confirmar tu cuenta y entrar. Revisa tu bandeja y la carpeta de spam; si no llega, podrás pedir otro en 1 minuto.","ok");
+      renderAccountSession();
+    }
+    submit.disabled=Date.now()<loginGuard.lockedUntil||
+      (!accountPasswordMode&&magicCooldownRemaining()>0);
+  };
+  setTimeout(function(){ finish({latKind:"timeout"}); },20000);
+  client.auth.signUp({email:email,password:password,
+    options:withCaptchaToken({emailRedirectTo:accountRedirectUrl()})})
+    .then(function(res){ finish(res.error); })
+    .catch(function(){ finish({latKind:"network"}); });
 });
 document.getElementById("accountPasswordToggle").addEventListener("click",function(){
   accountPasswordMode=!accountPasswordMode;
@@ -3666,46 +4188,104 @@ document.getElementById("accountPasswordToggle").addEventListener("click",functi
   document.getElementById("accountSubmit").textContent=
     accountPasswordMode?"Iniciar sesión":"Continuar con correo";
   this.textContent=accountPasswordMode?"Prefiero un enlace mágico a mi correo":"Prefiero usar contraseña";
+  clearInvalid("accountPasswordInput");
   accountFeedback("");
+  updateSendCooldownUI();
+  document.getElementById("accountSubmit").disabled=
+    Date.now()<loginGuard.lockedUntil||
+    (!accountPasswordMode&&magicCooldownRemaining()>0);
 });
 document.querySelectorAll("[data-oauth]").forEach(function(btn){
   btn.addEventListener("click",function(){
-    if(loginIsLocked()) return;
-    if(Date.now()-loginGuard.lastSendAt<2500){
-      accountFeedback("Espera un momento antes de volver a intentarlo."); return;
+    if(loginIsLocked(true)) return;
+    var sinceSend=Date.now()-loginGuard.lastSendAt;
+    if(sinceSend<2500){
+      var waitSecs=Math.max(1,Math.ceil((2500-sinceSend)/1000));
+      accountFeedback("Espera "+waitSecs+(waitSecs===1?" segundo":" segundos")+
+        " antes de volver a intentarlo.");
+      return;
     }
     var client=initSupabase();
-    if(!client){ accountFeedback("El inicio de sesión no está disponible en este momento. Inténtalo más tarde."); return; }
-    var names={google:"Google"};
+    if(!client){ accountFeedback(clientUnavailableMessage()); return; }
     loginGuard.lastSendAt=Date.now();
     document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=true; });
     setTimeout(function(){
       if(!supabaseUser&&Date.now()>=loginGuard.lockedUntil)
         document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=false; });
     },15000);
-    accountFeedback("Redirigiendo a "+(names[btn.getAttribute("data-oauth")]||"tu proveedor")+"…");
+    accountFeedback("Redirigiendo a Google… Elige tu cuenta en la ventana de Google para terminar de entrar.");
     client.auth.signInWithOAuth({
       provider:btn.getAttribute("data-oauth"),
       options:{redirectTo:accountRedirectUrl()}
     }).then(function(res){
       if(res.error){
         document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=false; });
-        if(!registerLoginFailure()) accountFeedback(GENERIC_AUTH_ERROR);
+        handleAuthError(res.error,"google");
       }
     }).catch(function(){
       document.querySelectorAll("[data-oauth]").forEach(function(b){ b.disabled=false; });
-      if(!registerLoginFailure()) accountFeedback(GENERIC_AUTH_ERROR);
+      handleAuthError({latKind:"network"},"google");
     });
   });
 });
 
 /* ===== Verificación en dos pasos (app autenticadora) =====
-   Opcional para cada cuenta, dentro de su sesión. Los errores son
-   genéricos y los códigos tienen límite de intentos, igual que el
-   acceso. Nada de esto se muestra a quien no ha iniciado sesión. */
+   Opcional para cada cuenta, dentro de su sesión. Cada error dice
+   qué corregir (código vencido, sesión vencida, sin conexión…) sin
+   mostrar datos técnicos, y los códigos tienen límite de intentos
+   con aviso de cuántos quedan. Nada de esto se muestra a quien no
+   ha iniciado sesión. */
 var mfaState={userId:null,loaded:false,busy:false,pendingFactorId:null,
-  verifiedFactorId:null,fails:0,confirmDisable:false};
-var MFA_GENERIC="No pudimos completar la verificación. Inténtalo de nuevo en unos minutos.";
+  verifiedFactorId:null,fails:0,confirmDisable:false,loadError:false};
+/* Clasifica un error de verificación en dos pasos. count solo es
+   true cuando el código era incorrecto o vencido; la red, la sesión
+   vencida y los límites no gastan intentos. */
+function mfaErrorInfo(err,context){
+  var code=String((err&&err.code)||"").toLowerCase();
+  var text=String((err&&err.message)||"").toLowerCase();
+  var status=Number(err&&err.status)||0;
+  var both=code+" "+text;
+  if(/failed to fetch|networkerror|load failed|network request failed/.test(text)||
+     (window.navigator&&navigator.onLine===false)){
+    return {count:false,msg:
+      "Parece que se cortó tu conexión. Revisa tu internet e inténtalo de nuevo; tu verificación no cambió."};
+  }
+  if(status===429||/rate limit|too many/.test(both)){
+    return {count:false,msg:
+      "Hubo demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo con un código nuevo de tu app."};
+  }
+  if(/mfa_verification_failed|invalid.*code|code.*invalid|invalid totp|totp.*invalid/.test(both)){
+    return {count:true,msg:
+      "Ese código no coincide o ya venció. Espera a que tu app muestre un código nuevo y escríbelo enseguida, sin espacios."};
+  }
+  if(/already exists|factor.*exists|duplicate/.test(both)){
+    return {count:false,msg:
+      "Ya hay una verificación a medio vincular en tu cuenta. Cancela la vinculación actual y vuelve a activarla para generar un código QR nuevo."};
+  }
+  if(/jwt|session|refresh token|aal|assurance|not authenticated|unauthorized/.test(both)||status===401||status===403){
+    return {count:false,msg:context==="challenge"?
+      "Tu sesión venció. Vuelve a iniciar sesión y escribe el código de tu app autenticadora.":
+      "Tu sesión venció o necesitas entrar de nuevo para cambiar esta verificación. Cierra sesión, vuelve a iniciar sesión y pruébalo otra vez."};
+  }
+  if(context==="enroll")
+    return {count:false,msg:"No pudimos preparar tu código QR. Espera unos minutos y toca «Activar verificación en dos pasos» de nuevo."};
+  if(context==="disable")
+    return {count:false,msg:"No pudimos desactivar la verificación, así que sigue activada. Inténtalo de nuevo en unos minutos."};
+  return {count:false,msg:"No pudimos confirmar el código. Escribe el código actual de tu app autenticadora, sin espacios, e inténtalo de nuevo."};
+}
+function mfaCodeProblem(code){
+  if(!code) return "Escribe el código de 6 dígitos de tu app autenticadora para continuar.";
+  if(code.length<6)
+    return "El código tiene 6 dígitos y escribiste "+code.length+
+      ". Completa los que faltan mirando tu app autenticadora.";
+  return "";
+}
+function mfaAttemptsLeftText(fails,consequence){
+  var left=5-fails;
+  if(left<=0) return "";
+  return " Te queda"+(left===1?"":"n")+" "+left+" intento"+(left===1?"":"s")+
+    " antes de "+consequence+".";
+}
 function setMfaStatus(msg){
   var el=document.getElementById("mfaStatus");
   if(el) el.textContent=msg;
@@ -3719,6 +4299,7 @@ function setMfaBusy(busy){
 function resetMfaUI(){
   mfaState.userId=null; mfaState.loaded=false; mfaState.pendingFactorId=null;
   mfaState.verifiedFactorId=null; mfaState.fails=0; mfaState.confirmDisable=false;
+  mfaState.loadError=false;
   var block=document.getElementById("mfaBlock");
   if(block) block.hidden=true;
   var area=document.getElementById("mfaEnrollArea");
@@ -3743,7 +4324,9 @@ function renderMfaState(){
     disableBtn.textContent=mfaState.confirmDisable?
       "¿Seguro? Toca de nuevo para desactivar":"Desactivar";
   }else{
-    if(!mfaState.pendingFactorId)
+    if(mfaState.loadError&&!mfaState.pendingFactorId)
+      setMfaStatus("No pudimos cargar el estado de tu verificación. Revisa tu conexión y toca «Activar verificación en dos pasos» para reintentarlo, o vuelve a iniciar sesión.");
+    else if(!mfaState.pendingFactorId)
       setMfaStatus("Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.");
     enrollBtn.hidden=!!mfaState.pendingFactorId;
     disableBtn.hidden=true;
@@ -3755,14 +4338,18 @@ function refreshMfaState(force){
   if(!force&&mfaState.loaded&&mfaState.userId===supabaseUser.id){ renderMfaState(); return; }
   mfaState.userId=supabaseUser.id;
   client.auth.mfa.listFactors().then(function(res){
-    if(res.error||!res.data){ mfaState.loaded=true; renderMfaState(); return; }
+    if(res.error||!res.data){
+      mfaState.loaded=true; mfaState.loadError=true; renderMfaState(); return;
+    }
     var totp=res.data.totp||[];
     var verified=null;
     totp.forEach(function(f){ if(f.status==="verified") verified=f; });
     mfaState.verifiedFactorId=verified?verified.id:null;
-    mfaState.loaded=true;
+    mfaState.loaded=true; mfaState.loadError=false;
     renderMfaState();
-  }).catch(function(){ mfaState.loaded=true; renderMfaState(); });
+  }).catch(function(){
+    mfaState.loaded=true; mfaState.loadError=true; renderMfaState();
+  });
 }
 function cancelMfaEnroll(silent){
   var client=supabaseClient, factorId=mfaState.pendingFactorId;
@@ -3781,14 +4368,22 @@ function cancelMfaEnroll(silent){
   if(!silent) setMfaStatus("Protege tu cuenta con una app autenticadora: además de tu acceso habitual, te pediremos un código de 6 dígitos.");
 }
 document.getElementById("mfaEnrollBtn").addEventListener("click",function(){
+  if(mfaState.busy) return;
   var client=initSupabase();
-  if(mfaState.busy||!client||!supabaseUser||!client.auth.mfa){
-    setMfaStatus(MFA_GENERIC); return;
+  if(!client||!supabaseUser){
+    setMfaStatus("Tu sesión venció. Vuelve a iniciar sesión para activar la verificación en dos pasos.");
+    return;
   }
+  if(!client.auth.mfa){
+    setMfaStatus("La verificación en dos pasos no está disponible ahora mismo. Tu cuenta sigue protegida con tu acceso habitual; inténtalo más tarde.");
+    return;
+  }
+  mfaState.loadError=false;
   setMfaBusy(true);
   setMfaStatus("Preparando tu código…");
   /* Limpia vinculaciones sin confirmar anteriores antes de crear otra. */
   client.auth.mfa.listFactors().then(function(res){
+    if(res.error) throw res.error;
     var stale=((res.data&&res.data.totp)||[]).filter(function(f){
       return f.status!=="verified";
     });
@@ -3803,7 +4398,11 @@ document.getElementById("mfaEnrollBtn").addEventListener("click",function(){
     return client.auth.mfa.enroll({factorType:"totp",friendlyName:"L’Atelier"});
   }).then(function(res){
     setMfaBusy(false);
-    if(res.error||!res.data||!res.data.totp){ setMfaStatus(MFA_GENERIC); renderMfaState(); return; }
+    if(res.error||!res.data||!res.data.totp){
+      renderMfaState();
+      setMfaStatus(mfaErrorInfo(res.error,"enroll").msg);
+      return;
+    }
     mfaState.pendingFactorId=res.data.id;
     mfaState.fails=0;
     var qr=document.getElementById("mfaQr");
@@ -3812,11 +4411,13 @@ document.getElementById("mfaEnrollBtn").addEventListener("click",function(){
     else if(qr){ qr.removeAttribute("src"); qr.hidden=true; }
     document.getElementById("mfaSecret").textContent=res.data.totp.secret||"";
     document.getElementById("mfaEnrollArea").hidden=false;
-    setMfaStatus("Vincula tu app autenticadora y confirma con el código de 6 dígitos.");
     renderMfaState();
+    setMfaStatus("Vincula tu app autenticadora y confirma con el código de 6 dígitos. El código cambia cada 30 segundos: escribe el que esté vigente.");
     document.getElementById("mfaCodeInput").focus();
-  }).catch(function(){
-    setMfaBusy(false); setMfaStatus(MFA_GENERIC); renderMfaState();
+  }).catch(function(err){
+    setMfaBusy(false);
+    renderMfaState();
+    setMfaStatus(mfaErrorInfo(err,"enroll").msg);
   });
 });
 document.getElementById("mfaCodeInput").addEventListener("input",function(){
@@ -3825,23 +4426,38 @@ document.getElementById("mfaCodeInput").addEventListener("input",function(){
 document.getElementById("mfaVerifyBtn").addEventListener("click",function(){
   var client=supabaseClient;
   var code=document.getElementById("mfaCodeInput").value.replace(/[^0-9]/g,"").slice(0,6);
-  if(mfaState.busy||!client||!mfaState.pendingFactorId||!client.auth.mfa) return;
-  if(code.length!==6){ setMfaStatus("Escribe el código de 6 dígitos de tu app autenticadora."); return; }
+  if(mfaState.busy) return;
+  if(!client||!mfaState.pendingFactorId||!client.auth.mfa){
+    setMfaStatus("Esta vinculación ya no está activa. Toca «Activar verificación en dos pasos» para generar un código QR nuevo.");
+    return;
+  }
+  var problem=mfaCodeProblem(code);
+  if(problem){
+    markInvalid("mfaCodeInput");
+    setMfaStatus(problem);
+    return;
+  }
+  clearInvalid("mfaCodeInput");
   setMfaBusy(true);
   var factorId=mfaState.pendingFactorId;
+  var stage="challenge";
   client.auth.mfa.challenge({factorId:factorId}).then(function(ch){
-    if(ch.error||!ch.data) throw new Error("challenge");
+    if(ch.error||!ch.data) throw (ch.error||{});
+    stage="verify";
     return client.auth.mfa.verify({factorId:factorId,challengeId:ch.data.id,code:code});
   }).then(function(res){
     setMfaBusy(false);
     if(res.error){
-      mfaState.fails++;
+      var info=mfaErrorInfo(res.error,"verify");
       document.getElementById("mfaCodeInput").value="";
+      if(info.count) mfaState.fails++;
       if(mfaState.fails>=5){
         cancelMfaEnroll(true);
-        setMfaStatus("Demasiados códigos incorrectos. Vuelve a activar la verificación cuando quieras intentarlo de nuevo.");
+        setMfaStatus("Demasiados códigos incorrectos, así que cancelamos esta vinculación. Cuando quieras, toca «Activar verificación en dos pasos» y empieza de nuevo con un código QR nuevo.");
       }else{
-        setMfaStatus("Ese código no coincide. Revisa tu app autenticadora e inténtalo de nuevo.");
+        setMfaStatus(info.msg+
+          (info.count?mfaAttemptsLeftText(mfaState.fails,"cancelar esta vinculación"):""));
+        document.getElementById("mfaCodeInput").focus();
       }
       return;
     }
@@ -3854,13 +4470,18 @@ document.getElementById("mfaVerifyBtn").addEventListener("click",function(){
     if(qr) qr.removeAttribute("src");
     renderMfaState();
     setMfaStatus("Activada. Tu cuenta ya pide un código de tu app autenticadora además de tu acceso habitual.");
-  }).catch(function(){
+  }).catch(function(err){
     setMfaBusy(false);
-    mfaState.fails++;
+    var info=mfaErrorInfo(err,"verify");
+    if(stage==="challenge") info.count=false;
+    if(info.count) mfaState.fails++;
     if(mfaState.fails>=5){
       cancelMfaEnroll(true);
-      setMfaStatus("Demasiados intentos. Vuelve a activar la verificación cuando quieras intentarlo de nuevo.");
-    }else setMfaStatus(MFA_GENERIC);
+      setMfaStatus("Demasiados códigos incorrectos, así que cancelamos esta vinculación. Cuando quieras, toca «Activar verificación en dos pasos» y empieza de nuevo con un código QR nuevo.");
+    }else{
+      setMfaStatus(info.msg+
+        (info.count?mfaAttemptsLeftText(mfaState.fails,"cancelar esta vinculación"):""));
+    }
   });
 });
 document.getElementById("mfaCancelBtn").addEventListener("click",function(){
@@ -3869,28 +4490,40 @@ document.getElementById("mfaCancelBtn").addEventListener("click",function(){
 });
 document.getElementById("mfaDisableBtn").addEventListener("click",function(){
   var client=supabaseClient;
-  if(mfaState.busy||!client||!mfaState.verifiedFactorId||!client.auth.mfa) return;
+  if(mfaState.busy) return;
+  if(!client||!mfaState.verifiedFactorId||!client.auth.mfa){
+    setMfaStatus("Tu sesión venció. Vuelve a iniciar sesión para cambiar la verificación en dos pasos.");
+    return;
+  }
   if(!mfaState.confirmDisable){
-    mfaState.confirmDisable=true; renderMfaState(); return;
+    mfaState.confirmDisable=true; renderMfaState();
+    setMfaStatus("Vas a desactivar la verificación en dos pasos: tu cuenta quedará solo con tu acceso habitual. Toca de nuevo «¿Seguro?» para confirmar o recarga la página para cancelar.");
+    return;
   }
   setMfaBusy(true);
   client.auth.mfa.unenroll({factorId:mfaState.verifiedFactorId}).then(function(res){
     setMfaBusy(false);
     mfaState.confirmDisable=false;
-    if(res.error){ setMfaStatus(MFA_GENERIC); renderMfaState(); return; }
+    if(res.error){
+      renderMfaState();
+      setMfaStatus(mfaErrorInfo(res.error,"disable").msg);
+      return;
+    }
     mfaState.verifiedFactorId=null;
     renderMfaState();
     setMfaStatus("Desactivada. Puedes volver a activarla cuando quieras.");
-  }).catch(function(){
+  }).catch(function(err){
     setMfaBusy(false); mfaState.confirmDisable=false;
-    setMfaStatus(MFA_GENERIC); renderMfaState();
+    renderMfaState();
+    setMfaStatus(mfaErrorInfo(err,"disable").msg);
   });
 });
 
 
 /* Al iniciar sesión, si la cuenta tiene verificación en dos pasos,
    se pide el código de la app autenticadora antes de mostrar la
-   cuenta. Intentos limitados; los errores son genéricos. */
+   cuenta. Intentos limitados con aviso de cuántos quedan; cada
+   error dice qué corregir sin mostrar datos técnicos. */
 function checkMfaStepUp(){
   var client=supabaseClient;
   if(!client||!supabaseUser||!client.auth.mfa||
@@ -3927,62 +4560,98 @@ document.getElementById("mfaChallengeInput").addEventListener("input",function()
 document.getElementById("mfaChallengeBtn").addEventListener("click",function(){
   var client=supabaseClient;
   var code=document.getElementById("mfaChallengeInput").value.replace(/[^0-9]/g,"").slice(0,6);
-  if(mfaChallenge.busy||!client||!mfaChallenge.pending||!mfaChallenge.factorId) return;
-  if(code.length!==6){
-    setMfaChallengeStatus("Escribe el código de 6 dígitos de tu app autenticadora.");
+  if(mfaChallenge.busy) return;
+  if(!client||!mfaChallenge.pending||!mfaChallenge.factorId){
+    setMfaChallengeStatus("Tu sesión venció. Vuelve a iniciar sesión y escribe el código de tu app autenticadora.");
     return;
   }
+  var problem=mfaCodeProblem(code);
+  if(problem){
+    markInvalid("mfaChallengeInput");
+    setMfaChallengeStatus(problem);
+    return;
+  }
+  clearInvalid("mfaChallengeInput");
   mfaChallenge.busy=true;
   document.getElementById("mfaChallengeBtn").disabled=true;
   var factorId=mfaChallenge.factorId;
-  client.auth.mfa.challenge({factorId:factorId}).then(function(ch){
-    if(ch.error||!ch.data) throw new Error("challenge");
-    return client.auth.mfa.verify({factorId:factorId,challengeId:ch.data.id,code:code});
-  }).then(function(res){
+  var stage="challenge";
+  function releaseBtn(){
     mfaChallenge.busy=false;
     document.getElementById("mfaChallengeBtn").disabled=false;
-    if(res.error){
-      mfaChallenge.fails++;
-      document.getElementById("mfaChallengeInput").value="";
-      if(mfaChallenge.fails>=5){
-        mfaChallenge.pending=false; mfaChallenge.factorId=null;
-        client.auth.signOut().then(function(){
-          supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
-          accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión.");
-        });
-      }else{
-        setMfaChallengeStatus("Ese código no coincide. Revisa tu app autenticadora e inténtalo de nuevo.");
-      }
-      return;
+  }
+  function handleFailure(err){
+    var info=mfaErrorInfo(err,"challenge");
+    if(stage==="challenge") info.count=false;
+    if(info.count) mfaChallenge.fails++;
+    document.getElementById("mfaChallengeInput").value="";
+    if(mfaChallenge.fails>=5){
+      mfaChallenge.pending=false; mfaChallenge.factorId=null;
+      client.auth.signOut().then(function(){
+        supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
+        accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión y escribe el código vigente de tu app.");
+      }).catch(function(){
+        supabaseUser=null; clearSessionActivity(); renderAccountSession(); updateSaveBtn();
+        accountFeedback("Demasiados códigos incorrectos. Tu sesión se cerró por seguridad; vuelve a iniciar sesión y escribe el código vigente de tu app.");
+      });
+    }else{
+      setMfaChallengeStatus(info.msg+
+        (info.count?mfaAttemptsLeftText(mfaChallenge.fails,"cerrar tu sesión por seguridad"):""));
+      document.getElementById("mfaChallengeInput").focus();
     }
+  }
+  client.auth.mfa.challenge({factorId:factorId}).then(function(ch){
+    if(ch.error||!ch.data) throw (ch.error||{});
+    stage="verify";
+    return client.auth.mfa.verify({factorId:factorId,challengeId:ch.data.id,code:code});
+  }).then(function(res){
+    releaseBtn();
+    if(res.error){ handleFailure(res.error); return; }
     mfaChallenge.pending=false; mfaChallenge.factorId=null; mfaChallenge.fails=0;
     document.getElementById("mfaChallengeInput").value="";
     resetLoginGuard(false);
     renderAccountSession();
     refreshMfaState(true);
     syncSavedStories();
-  }).catch(function(){
-    mfaChallenge.busy=false;
-    document.getElementById("mfaChallengeBtn").disabled=false;
-    setMfaChallengeStatus("No pudimos completar la verificación. Inténtalo de nuevo en unos minutos.");
+  }).catch(function(err){
+    releaseBtn();
+    handleFailure(err);
   });
 });
 document.getElementById("mfaChallengeSignOut").addEventListener("click",function(){
-  if(!supabaseClient) return;
-  mfaChallenge.pending=false; mfaChallenge.factorId=null;
-  supabaseClient.auth.signOut().then(function(){
+  if(!supabaseClient){
+    setMfaChallengeStatus("No pudimos cerrar tu sesión. Recarga la página e inténtalo de nuevo.");
+    return;
+  }
+  supabaseClient.auth.signOut().then(function(res){
+    if(res&&res.error){
+      setMfaChallengeStatus("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
+    mfaChallenge.pending=false; mfaChallenge.factorId=null;
     supabaseUser=null; clearSessionActivity(); resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
     accountFeedback("Sesión cerrada.");
+  }).catch(function(){
+    setMfaChallengeStatus("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.");
   });
 });
 
 document.getElementById("signOutBtn").addEventListener("click",function(){
-  if(!supabaseClient) return;
-  supabaseClient.auth.signOut().then(function(){
+  if(!supabaseClient){
+    accountFeedback("No pudimos cerrar tu sesión. Recarga la página e inténtalo de nuevo.");
+    return;
+  }
+  supabaseClient.auth.signOut().then(function(res){
+    if(res&&res.error){
+      accountFeedback("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo; tu sesión sigue abierta en este navegador.");
+      return;
+    }
     supabaseUser=null; clearSessionActivity(); resetLoginGuard(true); mfaChallenge.pending=false; mfaChallenge.factorId=null; resetMfaUI(); newCaptcha();
     renderAccountSession(); updateSaveBtn();
     accountFeedback("Sesión cerrada. Tus historias siguen guardadas en este navegador.");
+  }).catch(function(){
+    accountFeedback("No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo; tu sesión sigue abierta en este navegador.");
   });
 });
 /* Actividad real de la persona (no la renovación automática de la
