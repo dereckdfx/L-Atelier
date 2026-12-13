@@ -128,6 +128,28 @@ function keywords(text) {
   return [...new Set(normalize(text).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOPWORDS.has(w)))];
 }
 
+// Distancia de edición pequeña, para entender errores de dedo
+// («parada» por Prada, «chanell» por Chanel...).
+function nearWord(a, b) {
+  if (a === b) return true;
+  const max = a.length >= 7 ? 2 : a.length >= 4 ? 1 : 0;
+  if (!max || Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+
+function fuzzyIncludes(text, word) {
+  if (text.includes(word)) return true;
+  return text.split(/[^a-z0-9]+/).some((t) => t && nearWord(word, t));
+}
+
 function relevantArticles(rawText, history) {
   const query = keywords(rawText + ' ' + history.slice(-2).map((m) => m.content).join(' '));
   const scored = ARTICLES.map((a) => {
@@ -136,8 +158,8 @@ function relevantArticles(rawText, history) {
     const body = normalize((a.body || []).join(' '));
     let score = 0;
     for (const w of query) {
-      if (title.includes(w)) score += 5;
-      if (dek.includes(w)) score += 3;
+      if (fuzzyIncludes(title, w)) score += 5;
+      if (fuzzyIncludes(dek, w)) score += 3;
       if (normalize(a.sec).includes(w)) score += 2;
       if (body.includes(w)) score += 1;
     }
@@ -193,7 +215,9 @@ const SYSTEM_PROMPT =
   'REGLA CENTRAL: sobre la revista, sus artículos, ediciones, fechas, precios y ' +
   'contenidos solo puedes afirmar lo que esté en la INFORMACIÓN REAL DE L’ATELIER que ' +
   'recibes en cada mensaje. Nunca inventes artículos, titulares, fechas, cifras, ' +
-  'nombres ni enlaces. Si lo que preguntan no consta en esa información, dilo con ' +
+  'nombres ni enlaces. Interprete errores de dedo con criterio («parada» es Prada); ' +
+  'antes de decir que algo no consta, revise la lista completa de artículos que ' +
+  'recibe. Si lo que preguntan no consta en esa información, dilo con ' +
   'sobriedad («Eso no consta en lo publicado por L’Atelier») y ofrece el buscador de ' +
   'la revista. Al recomendar lecturas, cita solo artículos de la lista, con su enlace ' +
   'exacto. En temas generales de moda o belleza puedes responder con criterio, sin ' +
@@ -535,7 +559,7 @@ function findArticle(rawText) {
   for (const a of ARTICLES) {
     const title = normalize(a.title);
     let score = 0;
-    for (const w of query) if (title.includes(w)) score += 5;
+    for (const w of query) if (fuzzyIncludes(title, w)) score += 5;
     if (score > bestScore) { bestScore = score; best = a; }
   }
   return bestScore >= 5 ? best : null;
