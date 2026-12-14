@@ -37,6 +37,7 @@ export default function middleware(request) {
   // HTML que no existe: el servidor lo detecta, lo reporta a la base
   // de datos (solo servidor) y responde 404 sin mostrar nada.
   const KNOWN = [
+    /^\/auth(?:\/initiate)?$/,
     /^\/$/, /^\/index\.html$/, /^\/search(\.html)?$/, /^\/login(\.html)?$/,
     /^\/article\/[a-z0-9-]+$/, /^\/articulo\/[a-z0-9-]+$/,
     /^\/categoria\/[a-z0-9-]+$/, /^\/assets\//, /^\/api\//,
