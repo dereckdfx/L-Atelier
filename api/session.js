@@ -6,6 +6,17 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const crypto = require('crypto');
 const { logEvent, clientIp } = require('./_lib');
 
+function publicCode(user) {
+  if (!user || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(user.id)) return null;
+  const id = Buffer.from(user.id.replace(/-/g, ''), 'hex');
+  const key = crypto.createHash('sha256').update('latelier:public-link:v1:' + (process.env.LATELIER_SP_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY)).digest();
+  const cipher = crypto.createCipheriv('aes-256-ecb', key, null);
+  cipher.setAutoPadding(false);
+  const block = Buffer.concat([cipher.update(id), cipher.final()]);
+  const digest = crypto.createHmac('sha256', key).update(block).digest();
+  const format = bytes => bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  return [format(block), Date.parse(user.created_at) || 0, format(digest.subarray(0,16))].join('.');
+}
 function parseCookies(req) {
   const out = {};
   (req.headers.cookie || '').split(';').forEach(p => {
@@ -72,7 +83,7 @@ module.exports = async (req, res) => {
       cookie('latelier_access', access_token, 60 * 60),
       cookie('latelier_refresh', refresh_token, 60 * 60 * 24 * 7),
     ]);
-    return res.status(200).json({ ok: true, email: check.data && check.data.email });
+    return res.status(200).json({ ok: true, sp: publicCode(check.data), email: check.data && check.data.email });
   }
 
   if (req.method === 'GET') {
@@ -81,7 +92,7 @@ module.exports = async (req, res) => {
     if (!access && !refresh) return res.status(200).json({ user: null });
     if (access) {
       const check = await supabase('/auth/v1/user', { headers: { Authorization: `Bearer ${access}` } });
-      if (check.status === 200) return res.status(200).json({ user: { email: check.data.email } });
+      if (check.status === 200) return res.status(200).json({ user: { sp: publicCode(check.data), email: check.data.email } });
     }
     if (refresh) {
       const r = await supabase('/auth/v1/token?grant_type=refresh_token', {
@@ -92,7 +103,7 @@ module.exports = async (req, res) => {
           cookie('latelier_access', r.data.access_token, 60 * 60),
           cookie('latelier_refresh', r.data.refresh_token, 60 * 60 * 24 * 7),
         ]);
-        return res.status(200).json({ user: { email: r.data.user && r.data.user.email } });
+        return res.status(200).json({ user: { sp: publicCode(r.data.user), email: r.data.user && r.data.user.email } });
       }
     }
     res.setHeader('Set-Cookie', [cookie('latelier_access', '', 0), cookie('latelier_refresh', '', 0)]);

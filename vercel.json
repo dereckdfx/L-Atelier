@@ -3,6 +3,8 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/auth/initiate", "destination": "/index.html" },
+    { "source": "/auth", "destination": "/index.html" },
     {
       "source": "/article/:slug",
       "destination": "/article/:slug.html"

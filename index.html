@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="icon" type="image/png" href="assets/img-0.svg">
-<link rel="apple-touch-icon" href="assets/img-0.svg">
+<link rel="icon" type="image/png" href="/assets/img-0.svg">
+<link rel="apple-touch-icon" href="/assets/img-0.svg">
 <title>L’Atelier — Moda de lujo, belleza y cultura</title>
 <meta name="description" content="L’Atelier: revista de moda de lujo, belleza, cultura, estilo de vida, celebridades, pasarela y compras. Interfaz en blanco y negro según el modo de tu teléfono; fotografías en color.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -946,6 +946,25 @@ body.account-mode{padding-bottom:0}
 .menu-actions a span{display:none}
 .menu-sheet a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(pointer:coarse){.menu-actions a{min-height:44px}}
+
+.masthead #accountHeaderLink{display:grid;flex:none}
+#accountState{display:none}
+#profileOptions{position:fixed;inset:var(--profile-top,72px) 0 auto auto;width:min(92vw,390px);max-width:none;max-height:calc(100dvh - var(--profile-top,72px));margin:0;padding:6px 0;border:0;border-top:1px solid #ddd;background:#fff;color:#111;overflow:auto}
+#profileOptions::backdrop{background:linear-gradient(transparent var(--profile-top),rgba(0,0,0,.38) var(--profile-top))}
+#profileOptions>*{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:8px 20px;font:400 14px/1.35 var(--sans);color:inherit;background:none;border:0;text-decoration:none}
+#profileOptions small{font-size:10px;color:#666}
+#profileOptions :is(a,button):hover{background:#f5f5f5;cursor:pointer}
+.account-panel .account-inner,.account-panel .account-masthead{max-width:430px;width:100%;margin-inline:auto}
+.account-panel .account-masthead .logo{font-size:25px}
+.account-panel .logo-apos path{display:none}
+.account-panel .account-inner h1{font-size:clamp(21px,1.95vw,27px);margin:32px 0 18px;letter-spacing:-.035em}
+.account-panel .account-legal{font-size:12px;line-height:1.45;margin-bottom:24px}
+.account-panel .account-form label,.account-panel .account-alt,.account-panel .account-cookies button{font-size:12px}
+.account-panel .account-form input{height:44px;font-size:16px;margin-bottom:10px}
+.account-panel .account-submit,.account-panel .oauth-btn{min-height:44px;font-size:11px;letter-spacing:.1em;padding:8px}
+.account-panel .account-divider{margin:12px 0;font-size:12px}
+.account-panel .account-cookies{padding-top:24px}
+@media(max-width:899px){.account-photo{height:23dvh;min-height:135px;max-height:220px}.account-panel .account-inner h1{margin:20px 0 12px}.account-panel .account-legal{margin-bottom:16px}}
 </style>
 </head>
 <body>
@@ -962,9 +981,9 @@ body.account-mode{padding-bottom:0}
     </a>
     <div class="mast-right">
       <span class="account-state" id="accountState" aria-live="polite"></span>
-      <a class="mast-login-text" id="accountLoginText" href="#/cuenta">Iniciar sesión</a>
+
       <a class="mast-subscribe-text" href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a>
-      <a class="icon-btn" id="accountHeaderLink" href="#/cuenta" aria-label="Inicia sesión o crea una cuenta">
+      <a class="icon-btn" id="accountHeaderLink" aria-controls="profileOptions" aria-expanded="false" href="/auth/initiate?redirect" aria-label="Inicia sesión o crea una cuenta">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
       </a>
       <a class="icon-btn" id="headerSearchBtn" href="#/search" aria-label="Buscar en L’Atelier">
@@ -984,6 +1003,14 @@ body.account-mode{padding-bottom:0}
     <a href="#/archivo">Archivo</a>
   </nav>
 </header>
+<dialog id="profileOptions" aria-label="Opciones de cuenta">
+  <a href="/auth/initiate?redirect" id="profileManage">Administrar perfil</a>
+  <a href="https://blytheclairco.vercel.app/products/latelier-digital" target="_blank" rel="noopener noreferrer">Beneficios de la suscripción</a>
+  <span>Tableros guardados <small>Próximamente</small></span>
+  <a href="#/guardados">Historias guardadas</a>
+  <span>Boletines <small>Próximamente</small></span>
+  <button type="button" id="profileExit">Cerrar sesión</button>
+</dialog>
 <div id="headerSpacer" aria-hidden="true"></div>
 
 <main id="homeView">
@@ -991,14 +1018,14 @@ body.account-mode{padding-bottom:0}
   <section class="ad-banner ad-banner-top" aria-label="Publicidad">
     <p class="ad-label">Publicidad</p>
     <a class="ad-link" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html?utm_source=latelier&amp;utm_medium=DIS&amp;utm_campaign=A-VCAMX-MX-PROL-JEWX-2_BUTTERFLIES-FY27-DIAMOND_BREEZE--VOGUE_970X250&amp;utm_content=A-AW-CPM-PR-DIR-LXA--3RD_PPS-VOGUE-ROC-MUL-HREC-970X250-VCA784-ES-DIS-PXCC--RICXAC189WK&amp;dclid=CjgKEAiA_vPYBhC_3cKxicyIyXUSJADkxSY4Y-sYLlH0oLZUGq3ut-e0DKXB1wP9QGIFFyVKNJ3R3vD_BwE&amp;gad_source=7&amp;gad_campaignid=24389240633" target="_blank" rel="noopener sponsored" aria-label="Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-      <img src="assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
+      <img src="/assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
     </a>
   </section>
   
   <section class="subscribe" aria-label="Suscripción a la edición">
     <div class="inner">
       <div class="box">
-        <img class="cover" src="assets/img-2.svg" alt="Portada del número 01 de L’Atelier: mujer con vestido rojo largo en una escalera, en color">
+        <img class="cover" src="/assets/img-2.svg" alt="Portada del número 01 de L’Atelier: mujer con vestido rojo largo en una escalera, en color">
         <div>
           <h2>La edición Nº 01 es la portada de #LAtelierDiciembre: ¡Suscríbete y recíbela antes que todos!</h2>
           <a class="btn white" href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscríbete ahora</a>
@@ -1017,25 +1044,25 @@ body.account-mode{padding-bottom:0}
       </div>
       <div class="pinned-grid" id="pinnedGrid">
         <a class="pinned-item" href="#/article/time100-next-india-gala-mumbai-2026">
-          <span class="ph"><img src="assets/img-3.svg" alt="Saris de Benarés rojos y dorados enrollados en soportes de madera y apoyados contra un muro de ladrillo, en color"></span>
+          <span class="ph"><img src="/assets/img-3.svg" alt="Saris de Benarés rojos y dorados enrollados en soportes de madera y apoyados contra un muro de ladrillo, en color"></span>
           <span><span class="num">01</span><p class="kicker">Celebridades</p>
           <h3>TIME100 Next India debuta en Mumbai: Angelina Jolie en Swadesh x Anamika Khanna y Nita Ambani con saris vintage de Benarés</h3>
           <p class="byline">13 de diciembre de 2026</p></span>
         </a>
         <a class="pinned-item" href="#/article/jean-bousquet-cacharel-muerte-2026">
-          <span class="ph"><img src="assets/img-4.svg" alt="La arena romana de Nimes al atardecer, con su doble fila de arcos de piedra, en color"></span>
+          <span class="ph"><img src="/assets/img-4.svg" alt="La arena romana de Nimes al atardecer, con su doble fila de arcos de piedra, en color"></span>
           <span><span class="num">02</span><p class="kicker">El Taller</p>
           <h3>Muere Jean Bousquet a los 94 años: el sastre de Nimes que inventó Cacharel y vistió a una generación</h3>
           <p class="byline">13 de diciembre de 2026</p></span>
         </a>
         <a class="pinned-item" href="#/article/vivienne-westwood-palacio-de-hierro-latinoamerica">
-          <span class="ph"><img src="assets/img-5.svg" alt="El edificio histórico de El Palacio de Hierro en el Centro de la Ciudad de México, con su cúpula y su fachada de piedra, en color"></span>
+          <span class="ph"><img src="/assets/img-5.svg" alt="El edificio histórico de El Palacio de Hierro en el Centro de la Ciudad de México, con su cúpula y su fachada de piedra, en color"></span>
           <span><span class="num">03</span><p class="kicker">Moda</p>
           <h3>Vivienne Westwood entra en El Palacio de Hierro, su primer socio mayorista en Latinoamérica</h3>
           <p class="byline">13 de diciembre de 2026</p></span>
         </a>
         <a class="pinned-item" href="#/article/ferragamo-firenze-collezione-perfumes-2026">
-          <span class="ph"><img src="assets/img-6.svg" alt="La fachada de piedra del Palazzo Spini Feroni de Florencia, sede histórica de Ferragamo, en color"></span>
+          <span class="ph"><img src="/assets/img-6.svg" alt="La fachada de piedra del Palazzo Spini Feroni de Florencia, sede histórica de Ferragamo, en color"></span>
           <span><span class="num">04</span><p class="kicker">Belleza</p>
           <h3>Ferragamo Firenze Collezione: seis perfumes para contar una vida, de Hollywood a la cúpula de Florencia</h3>
           <p class="byline">13 de diciembre de 2026</p></span>
@@ -1060,7 +1087,7 @@ body.account-mode{padding-bottom:0}
   <section class="pov-hero" aria-label="Historia principal de pasarela">
     <div class="inner">
       <a class="story" href="#/article/chanel-roma-palazzo-farnese">
-        <span class="ph"><img src="assets/img-7.svg" alt="Fachada del Palazzo Farnese de Roma, sede del desfile Métiers d’art de Chanel, en color"></span>
+        <span class="ph"><img src="/assets/img-7.svg" alt="Fachada del Palazzo Farnese de Roma, sede del desfile Métiers d’art de Chanel, en color"></span>
         <p class="kicker">Pasarela</p>
         <h1>Chanel en Roma: Matthieu Blazy convierte el Palazzo Farnese en pasarela</h1>
         <p class="dek">El 2 de diciembre, la colección Métiers d’art celebró los oficios de la casa entre tapices, mármoles renacentistas y guiños al cine italiano.</p>
@@ -1072,7 +1099,7 @@ body.account-mode{padding-bottom:0}
   <div class="wrap">
     <section class="hero" aria-label="Portada">
       <a class="story side" href="#/article/saint-laurent-levis-501">
-        <span class="ph"><img src="assets/img-8.svg" alt="Un Levi’s 501 azul claro de tiro recto, en color"></span>
+        <span class="ph"><img src="/assets/img-8.svg" alt="Un Levi’s 501 azul claro de tiro recto, en color"></span>
         <p class="kicker" style="margin-top:16px">Compras</p>
         <h3>Saint Laurent reinterpreta el Levi’s 501: el jean de lujo del mes</h3>
         <p>Tres lavados de archivo, venta solo en unas 50 boutiques Saint Laurent y una colaboración confirmada el 2 de diciembre.</p>
@@ -1080,7 +1107,7 @@ body.account-mode{padding-bottom:0}
       </a>
 
       <a class="story center" href="#/article/diana-vestido-venganza-subasta">
-        <span class="ph"><img src="assets/img-9.svg" alt="Diana, princesa de Gales, en Washington en 1997, en color"></span>
+        <span class="ph"><img src="/assets/img-9.svg" alt="Diana, princesa de Gales, en Washington en 1997, en color"></span>
         <p class="kicker">Portada · Moda</p>
         <h2>El «vestido de la venganza» de Diana se vende por 7,2 millones de dólares</h2>
         <p class="dek">El 9 de diciembre, Sotheby’s convirtió el vestido negro de Christina Stambolian en la prenda de moda más valiosa jamás subastada.</p>
@@ -1090,19 +1117,19 @@ body.account-mode{padding-bottom:0}
       <div class="mini-list" aria-label="Destacados">
         <a class="mini" href="#/article/belleza-fiesta-2026">
           <span><p class="kicker">Belleza</p><h3>Belleza de fiesta: compactos joya y fragancias de colección</h3><p class="byline">Redacción de Belleza</p></span>
-          <img src="assets/img-10.svg" alt="Retrato de belleza en color con labios rojos y delineado marcado">
+          <img src="/assets/img-10.svg" alt="Retrato de belleza en color con labios rojos y delineado marcado">
         </a>
         <a class="mini" href="#/article/art-basel-miami-beach-2026">
           <span><p class="kicker">Cultura</p><h3>Art Basel Miami Beach: cuando las casas de lujo entran en la galería</h3><p class="byline">Redacción de Cultura</p></span>
-          <img src="assets/img-11.svg" alt="Entrada del Miami Beach Convention Center durante Art Basel Miami Beach, en color">
+          <img src="/assets/img-11.svg" alt="Entrada del Miami Beach Convention Center durante Art Basel Miami Beach, en color">
         </a>
         <a class="mini" href="#/article/zendaya-mcqueen-bad-romance">
           <span><p class="kicker">Celebridades</p><h3>Zendaya revive el McQueen de «Bad Romance» en Londres</h3><p class="byline">Redacción de Celebridades · 9 dic 2026</p></span>
-          <img src="assets/img-12.svg" alt="Zendaya en el estreno de «Dune: Parte dos» en París en 2024, en color">
+          <img src="/assets/img-12.svg" alt="Zendaya en el estreno de «Dune: Parte dos» en París en 2024, en color">
         </a>
         <a class="mini" href="#/article/perfume-invierno-alpino">
           <span><p class="kicker">Estilo de vida</p><h3>Perfume de invierno: el aire alpino entra en la perfumería de lujo</h3><p class="byline">Redacción de Estilo de vida</p></span>
-          <img src="assets/img-13.svg" alt="St. Moritz nevado al anochecer junto a su lago helado, en color">
+          <img src="/assets/img-13.svg" alt="St. Moritz nevado al anochecer junto a su lago helado, en color">
         </a>
       </div>
     </section>
@@ -1113,15 +1140,15 @@ body.account-mode{padding-bottom:0}
       <div class="sec-head" style="border-top:0"><h2>Lo más leído</h2></div>
       <div class="grid">
         <a class="item" href="#/article/virginia-burlina-mcqueen">
-          <img src="assets/img-14.svg" alt="Boutique de Alexander McQueen en Old Bond Street, Londres, en color">
+          <img src="/assets/img-14.svg" alt="Boutique de Alexander McQueen en Old Bond Street, Londres, en color">
           <span><p class="kicker">El Taller</p><h3>Virginia Burlina, nueva directora creativa de Alexander McQueen</h3><p class="byline">Redacción de El Taller</p></span>
         </a>
         <a class="item" href="#/article/aqua-splash-pantone-2027">
-          <img src="assets/img-15.svg" alt="Agua turquesa azul verdosa bajo la luz del sol, en color">
+          <img src="/assets/img-15.svg" alt="Agua turquesa azul verdosa bajo la luz del sol, en color">
           <span><p class="kicker">Moda · Color</p><h3>Aqua Splash: Pantone elige un azul verdoso como color de 2027</h3><p class="byline">Redacción de Moda</p></span>
         </a>
         <a class="item" href="#/article/matthieu-blazy-disenador-ano-2026">
-          <img src="assets/img-16.svg" alt="Tilda Swinton en el desfile Métiers d’art de Chanel de 2026 en Seúl, en color">
+          <img src="/assets/img-16.svg" alt="Tilda Swinton en el desfile Métiers d’art de Chanel de 2026 en Seúl, en color">
           <span><p class="kicker">Moda</p><h3>Matthieu Blazy, Diseñador del Año en The Fashion Awards 2026</h3><p class="byline">Redacción de Moda</p></span>
         </a>
       </div>
@@ -1145,7 +1172,7 @@ body.account-mode{padding-bottom:0}
   <section class="ad-banner ad-banner-top" aria-label="Publicidad">
     <p class="ad-label">Publicidad</p>
     <a class="ad-link search-ad-top" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html" target="_blank" rel="noopener sponsored" aria-label="Publicidad: Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-      <img src="assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
+      <img src="/assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
     </a>
   </section>
   <div class="search-inner">
@@ -1207,7 +1234,7 @@ body.account-mode{padding-bottom:0}
   <aside class="article-ad" id="articleAd" aria-label="Publicidad">
     <p class="ad-label">Publicidad</p>
     <a class="article-ad-link" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html?utm_source=latelier&amp;utm_medium=DIS&amp;utm_campaign=A-VCAMX-MX-PROL-JEWX-2_BUTTERFLIES-FY27-DIAMOND_BREEZE--VOGUE_970X250&amp;utm_content=A-AW-CPM-PR-DIR-LXA--3RD_PPS-VOGUE-ROC-MUL-HREC-970X250-VCA784-ES-DIS-PXCC--RICXAC189WK&amp;dclid=CjgKEAiA_vPYBhC_3cKxicyIyXUSJADkxSY4Y-sYLlH0oLZUGq3ut-e0DKXB1wP9QGIFFyVKNJ3R3vD_BwE&amp;gad_source=7&amp;gad_campaignid=24389240633" target="_blank" rel="noopener sponsored" aria-label="Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-      <img src="assets/img-1.svg" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter" loading="lazy">
+      <img src="/assets/img-1.svg" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter" loading="lazy">
       </a>
   </aside>
   <div class="translate-row" id="translateRow">
@@ -1246,7 +1273,7 @@ body.account-mode{padding-bottom:0}
   <section class="ad-banner cat-ad" aria-label="Publicidad">
     <p class="ad-label">Publicidad</p>
     <a class="ad-link" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html?utm_source=latelier&amp;utm_medium=DIS&amp;utm_campaign=A-VCAMX-MX-PROL-JEWX-2_BUTTERFLIES-FY27-DIAMOND_BREEZE--VOGUE_970X250&amp;utm_content=A-AW-CPM-PR-DIR-LXA--3RD_PPS-VOGUE-ROC-MUL-HREC-970X250-VCA784-ES-DIS-PXCC--RICXAC189WK&amp;dclid=CjgKEAiA_vPYBhC_3cKxicyIyXUSJADkxSY4Y-sYLlH0oLZUGq3ut-e0DKXB1wP9QGIFFyVKNJ3R3vD_BwE&amp;gad_source=7&amp;gad_campaignid=24389240633" target="_blank" rel="noopener sponsored" aria-label="Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-      <img src="assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
+      <img src="/assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter">
     </a>
   </section>
   <div class="cat-head">
@@ -1299,7 +1326,7 @@ body.account-mode{padding-bottom:0}
 <section class="account-view" id="accountView" hidden aria-labelledby="accountTitle">
  <div class="account-split">
   <div class="account-photo">
-    <img src="assets/img-2.svg" alt="Mujer con vestido rojo largo bajando una escalera, fotografía editorial en color de L’Atelier">
+    <img src="/assets/img-2.svg" alt="Mujer con vestido rojo largo bajando una escalera, fotografía editorial en color de L’Atelier">
   </div>
   <div class="account-panel">
   <div class="account-masthead">
@@ -1457,6 +1484,7 @@ body.account-mode{padding-bottom:0}
 
   <h2>9. Privacidad</h2>
   <p>Usamos tu correo para gestionar el acceso a tu cuenta y sincronizamos tus historias guardadas entre dispositivos. No vendemos tus datos personales. Puedes solicitar acceso, rectificación o eliminación por los canales oficiales.</p>
+  <p>Al iniciar sesión, el servidor asigna un código público a tu cuenta. Aparece como _sp en la dirección de inicio y puede quedar en el historial o en enlaces compartidos. No permite entrar en tu cuenta. Si compartes la dirección, puedes borrar la parte que comienza con ?_sp=.</p>
   <h3>Medición opcional de lectura</h3>
   <p>Si la activas, al abrir o volver a mostrar una página y cada 30 segundos mientras la pestaña esté visible, tu navegador enviará al servidor de L’Atelier la sección o el identificador del artículo y el tipo de evento. Esto permite estimar visitas y tiempo en pantalla. En el buscador solo registramos que abriste esa sección. Quedan fuera la cuenta, las historias guardadas y el convenio.</p>
   <p>Estos envíos no incluyen cookies, correo, contraseñas ni textos de búsqueda. El servidor recibe la dirección IP para limitar solicitudes. Los eventos se anotan en los registros técnicos de Vercel, que pueden incluir fecha, hora y datos de conexión. Su conservación depende de la configuración del servicio.</p>
@@ -1497,7 +1525,7 @@ body.account-mode{padding-bottom:0}
 <section class="ad-banner" id="adBanner" aria-label="Publicidad">
   <p class="ad-label">Publicidad</p>
   <a class="ad-link" href="https://www.vancleefarpels.com/mx/es/e-boutique/gifts/enchanting-winter.html?utm_source=latelier&amp;utm_medium=DIS&amp;utm_campaign=A-VCAMX-MX-PROL-JEWX-2_BUTTERFLIES-FY27-DIAMOND_BREEZE--VOGUE_970X250&amp;utm_content=A-AW-CPM-PR-DIR-LXA--3RD_PPS-VOGUE-ROC-MUL-HREC-970X250-VCA784-ES-DIS-PXCC--RICXAC189WK&amp;dclid=CjgKEAiA_vPYBhC_3cKxicyIyXUSJADkxSY4Y-sYLlH0oLZUGq3ut-e0DKXB1wP9QGIFFyVKNJ3R3vD_BwE&amp;gad_source=7&amp;gad_campaignid=24389240633" target="_blank" rel="noopener sponsored" aria-label="Van Cleef &amp; Arpels — Enchanting Winter (se abre en una pestaña nueva)">
-    <img src="assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter" loading="lazy">
+    <img src="/assets/img-1.svg" width="970" height="250" alt="Publicidad de Van Cleef &amp; Arpels: Enchanting Winter" loading="lazy">
   </a>
 </section>
 
@@ -1535,7 +1563,7 @@ body.account-mode{padding-bottom:0}
           <li><a href="https://the-galaof-kindness.vercel.app/" target="_blank" rel="noopener noreferrer">The Gala of Kindness</a></li>
           <li><a href="#/archivo">Archivo</a></li>
           <li><a href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a></li>
-          <li><a href="#/cuenta">Mi cuenta</a></li>
+          <li><a href="/auth/initiate?redirect">Mi cuenta</a></li>
       </ul>
     </div>
   </div>
@@ -1578,7 +1606,7 @@ body.account-mode{padding-bottom:0}
     <div class="menu-actions">
       <a id="searchBtn" href="#/search">Buscar</a>
       <a href="#/guardados">Historias guardadas</a>
-      <a href="#/cuenta" id="menuAccountLink">Inicia sesión</a>
+      <a href="/auth/initiate?redirect" id="menuAccountLink">Inicia sesión</a>
       <a href="https://blytheclairco.vercel.app/products/latelier-digital?utm_source=latelier-site&amp;utm_medium=header" target="_blank" rel="noopener">Suscripción</a>
 
       <span class="saved-count" id="savedCount" aria-live="polite"></span>
@@ -3176,7 +3204,7 @@ function renderSaved(skipSync){
       var id=btn.getAttribute("data-remove");
       var st=document.getElementById("savedAccountStatus");
       if(typeof supabaseUser==="undefined"||!supabaseUser){
-        if(st) st.innerHTML='Inicia sesión para gestionar tus historias guardadas: viven en tu cuenta, en el servidor. <a href="#/cuenta" style="color:var(--fg)">Iniciar sesión</a>';
+        if(st) st.innerHTML='Inicia sesión para gestionar tus historias guardadas: viven en tu cuenta, en el servidor. <a href="/auth/initiate?redirect" style="color:var(--fg)">Iniciar sesión</a>';
         return;
       }
       btn.disabled=true; btn.textContent="Quitando…";
@@ -3404,6 +3432,13 @@ function renderLegal(){
   document.getElementById("legalTitle").focus({preventScroll:true});
 }
 function router(){
+  if(location.hash==="#/cuenta"||location.hash==="#/login"||location.pathname==="/auth"){
+    history.replaceState(null,"","/auth/initiate?redirect");
+  }
+  if(location.pathname==="/auth/initiate"){
+    if(!location.hash){renderAccount();return}
+    history.replaceState(null,"","/"+location.hash);
+  }
   var hash=location.hash||"";
   var m=hash.match(/^#\/(?:article|articulo)\/([\w-]+)$/);
   if(m){
@@ -3431,6 +3466,9 @@ function router(){
   observeReveals(homeView);
 }
 window.addEventListener("hashchange",router);
+window.addEventListener("popstate",function(){
+  if(!location.hash)router();
+});
 function closeOverlay(el){ el.classList.remove("open"); }
 
 
@@ -3580,7 +3618,7 @@ document.getElementById("saveBtn").addEventListener("click",function(){
   if(!hasUser||mfaPending){
     feedback.innerHTML=mfaPending?
       "Completa primero la verificación en dos pasos para guardar historias en tu cuenta.":
-      'Inicia sesión para guardar esta historia en tu cuenta, en el servidor. Nada se guarda en este navegador. <a href="#/cuenta" style="color:var(--fg);text-decoration:underline">Iniciar sesión</a>';
+      'Inicia sesión para guardar esta historia en tu cuenta, en el servidor. Nada se guarda en este navegador. <a href="/auth/initiate?redirect" style="color:var(--fg);text-decoration:underline">Iniciar sesión</a>';
     return;
   }
   var id=currentId, wasSaved=SavedStore.has(id);
@@ -3598,7 +3636,7 @@ document.getElementById("saveBtn").addEventListener("click",function(){
         "Guardada en tu cuenta. La encuentras en «Historias guardadas», en el menú.";
     }else if(res.status===401||res.status===403){
       clearSavedMemory();
-      feedback.innerHTML='Tu sesión venció, así que no se guardó nada. <a href="#/cuenta" style="color:var(--fg);text-decoration:underline">Vuelve a iniciar sesión</a> e inténtalo de nuevo.';
+      feedback.innerHTML='Tu sesión venció, así que no se guardó nada. <a href="/auth/initiate?redirect" style="color:var(--fg);text-decoration:underline">Vuelve a iniciar sesión</a> e inténtalo de nuevo.';
     }else{
       feedback.textContent=wasSaved?
         "No pudimos quitarla en el servidor, así que sigue guardada en tu cuenta. Revisa tu conexión e inténtalo de nuevo.":
@@ -4006,6 +4044,10 @@ function establishFromServer(data){
     touchSessionActivity(true);
     updateAccountHeader(); renderAccountSession();
     syncSavedStories();
+    sessionApi("GET").then(function(res){
+      var verified=res.ok&&res.data&&res.data.user;
+      if(verified&&verified.email===u.email)finishAccountLogin(verified.sp);
+    });
     return true;
   }
   var user=serverUserFrom(data);
@@ -4035,6 +4077,7 @@ function postSessionToServer(session){
     if(res.ok){
       serverSession.available=true;
       serverSession.lastPostedRefresh=session.refresh_token;
+      if(res.data)finishAccountLogin(res.data.sp);
       purgeLocalAuthTokens();
     }else{
       if(res.notJson||res.status===404||res.status===405||res.status===501)
@@ -4164,7 +4207,7 @@ function initSupabase(){
       else if(session&&enforceSessionInactivity()){ updateAccountHeader(); return; }
       updateAccountHeader(); renderAccountSession();
       if(session){
-        if(ret&&location.hash!=="#/cuenta") location.hash="#/cuenta";
+        
         afterSessionEstablished(session);
       }else if(serverSession.userOnly&&supabaseUser){
         updateAccountHeader(); renderAccountSession();
@@ -4179,7 +4222,41 @@ function initSupabase(){
   }
   return supabaseClient;
 }
+function finishAccountLogin(sp){
+  if(!supabaseUser||serverSession.disabled||mfaChallenge.pending||!sp||!/^[a-f0-9-]{36}\.\d+\.[a-f0-9-]{36}$/.test(sp))return;
+  if(!accountView.hidden||location.pathname==="/auth/initiate"||location.hash==="#/cuenta"){
+    history.replaceState(null,"","/?_sp="+sp);
+    router();
+    window.scrollTo(0,0);
+  }
+}
+var profilePanel=document.getElementById("profileOptions");
+var profileIcon=document.getElementById("accountHeaderLink");
+function positionProfile(){
+  document.documentElement.style.setProperty("--profile-top",Math.max(0,document.querySelector(".topbar").getBoundingClientRect().bottom)+"px");
+}
+profileIcon.addEventListener("click",function(e){
+  if(!supabaseUser||mfaChallenge.pending)return;
+  e.preventDefault();
+  positionProfile();
+  profilePanel.showModal();
+  profileIcon.setAttribute("aria-expanded","true");
+});
+profilePanel.addEventListener("close",function(){profileIcon.setAttribute("aria-expanded","false")});
+profilePanel.addEventListener("click",function(e){
+  if(e.target===profilePanel||e.target.closest("a,button"))profilePanel.close();
+});
+window.addEventListener("resize",function(){if(profilePanel.open)positionProfile()});
+document.getElementById("profileManage").onclick=function(e){
+  e.preventDefault();
+  history.pushState(null,"","/auth/initiate?redirect");
+  router();
+};
+document.getElementById("profileExit").onclick=function(){performSignOut("local")};
 function updateAccountHeader(){
+  profileIcon.setAttribute("aria-haspopup",supabaseUser?"dialog":"false");
+  if(!supabaseUser&&profilePanel.open)profilePanel.close();
+  if(!accountView.hidden)document.title=supabaseUser?"Mi cuenta — L’Atelier":"Inicia sesión — L’Atelier";
   var link=document.getElementById("accountHeaderLink");
   var state=document.getElementById("accountState");
   var menuLink=document.getElementById("menuAccountLink");
@@ -4200,7 +4277,7 @@ function updateAccountHeader(){
   if(savedStatus){
     savedStatus.innerHTML=supabaseUser?
       "Guardadas en tu cuenta ("+escHTML(supabaseUser.email||"")+"), en el servidor. Nada se guarda en este navegador.":
-      'Inicia sesión para ver tus historias guardadas: viven en tu cuenta, en el servidor, no en este navegador. <a href="#/cuenta" style="color:var(--fg)">Iniciar sesión</a>';
+      'Inicia sesión para ver tus historias guardadas: viven en tu cuenta, en el servidor, no en este navegador. <a href="/auth/initiate?redirect" style="color:var(--fg)">Iniciar sesión</a>';
   }
 }
 function renderAccountSession(){
@@ -5556,6 +5633,7 @@ function performSignOut(scope){
     .catch(function(){ deleteServerSession(); return null; });
   purgeLocalAuthTokens();
   function done(msg){
+    if(new URLSearchParams(location.search).has("_sp"))history.replaceState(null,"","/"+location.hash);
     supabaseUser=null; serverSession.userOnly=false;
     resetSignOutAllConfirm();
     clearSessionActivity(); clearSavedMemory(); resetLoginGuard(true);
