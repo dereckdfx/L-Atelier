@@ -4210,6 +4210,9 @@ function renderAccountSession(){
   var challenge=document.getElementById("mfaChallengeBlock");
   var divider=document.querySelector(".account-divider");
   var oauthGrid=document.querySelector(".oauth-grid");
+  document.getElementById("accountTitle").textContent=supabaseUser?
+    (mfaChallenge.pending?"Verifica tu identidad":"Mi cuenta"):"Inicia sesión o crea una cuenta";
+  document.querySelector(".account-legal").hidden=!!supabaseUser;
   if(supabaseUser&&mfaChallenge.pending){
     box.hidden=true; form.hidden=true;
     if(challenge) challenge.hidden=false;
