@@ -995,6 +995,11 @@ async function handler(req, res) {
       replyFor(text);
     // Desvío de tema o intento de sacar datos sensibles: se registra
     // en el panel de control y a los 3 avisos se limita ese número.
+    // Red de seguridad: si el mensaje menciona la revista o sus
+    // artículos, jamás cuenta como desvío aunque la IA se equivoque.
+    if (reply.includes('[FUERA_DE_TEMA]') && /articulo|revista|edicion|latelier|atelier|moda|pasarela|belleza|suscri|modelo|publicidad|guardad/.test(normalize(text))) {
+      reply = articleFallback(text) || replyFor(text);
+    }
     if (reply.includes('[FUERA_DE_TEMA]')) {
       await logSecurityEvent(message.from, 'fuera_de_tema',
         String(text || '[imagen]').slice(0, 200));
@@ -1003,11 +1008,11 @@ async function handler(req, res) {
         const strikes = await dbRequest('GET',
           `security_events?actor=eq.${encodeURIComponent(message.from)}&kind=eq.fuera_de_tema&created_at=gte.${since}&select=id`)
           .catch(() => null);
-        if (strikes && strikes.length >= 3) {
+        if (strikes && strikes.length >= 5) {
           await dbRequest('POST', 'blocked_actors?on_conflict=actor', {
             actor: message.from,
             reason: 'Desvíos de tema repetidos',
-            blocked_until: new Date(Date.now() + 3600 * 1000).toISOString(),
+            blocked_until: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
           }).catch(() => {});
         }
       }
