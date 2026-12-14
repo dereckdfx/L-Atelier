@@ -870,8 +870,12 @@ async function logSecurityEvent(actor, kind, detail) {
 async function actorAllowed(from) {
   if (supabaseConfig()) {
     const rows = await dbRequest('GET',
-      `blocked_actors?actor=eq.${encodeURIComponent(from)}&select=blocked_until`).catch(() => null);
-    if (rows && rows[0] && (!rows[0].blocked_until || new Date(rows[0].blocked_until) > new Date())) {
+      `blocked_actors?actor=eq.${encodeURIComponent(from)}&select=blocked_until,reason`).catch(() => null);
+    // Amnistía única 2026-12-13: los bloqueos por desvíos creados
+    // con el filtro anterior dejan de aplicar de inmediato.
+    const amnesty = Date.now() < Date.parse('2026-12-14T02:00:00Z') &&
+      rows && rows[0] && /Desv/.test(rows[0].reason || '');
+    if (!amnesty && rows && rows[0] && (!rows[0].blocked_until || new Date(rows[0].blocked_until) > new Date())) {
       return false;
     }
   }
@@ -1004,7 +1008,7 @@ async function handler(req, res) {
       await logSecurityEvent(message.from, 'fuera_de_tema',
         String(text || '[imagen]').slice(0, 200));
       if (supabaseConfig()) {
-        const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+        const since = new Date(Math.max(Date.now() - 24 * 3600 * 1000, Date.parse('2026-12-14T00:15:00Z'))).toISOString();
         const strikes = await dbRequest('GET',
           `security_events?actor=eq.${encodeURIComponent(message.from)}&kind=eq.fuera_de_tema&created_at=gte.${since}&select=id`)
           .catch(() => null);
