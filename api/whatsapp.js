@@ -96,6 +96,26 @@ function articleFallback(rawText) {
     '\n\nSi una le gusta, escriba *guárdala*.';
 }
 
+
+// Saludos y preguntas directas por artículos: respuesta inmediata,
+// nunca cuentan como desvío de tema.
+function quickReply(rawText) {
+  const text = normalize(rawText);
+  if (/^(\/?start|hola|buenas|buenos dias|buenas tardes|buenas noches|menu|inicio)\b/.test(text)) return MENU;
+  if (/\b(nuevos|ultimos|recientes|nueva edicion|edicion de hoy)\b/.test(text) && /articulo|edicion|revista|contenido|subieron|publicaron/.test(text)) {
+    return articleFallback('');
+  }
+  if (/articulos?\s+(de|sobre|acerca de)\b/.test(text)) {
+    const relevant = relevantArticles(rawText, []);
+    if (relevant.length) {
+      const lines = relevant.slice(0, 3).map((a) => `«${a.title}»\n${a.dek}\n${SITE_URL}/article/${a.id}`);
+      return 'Esto es lo que L’Atelier ha publicado sobre ese tema:\n\n' + lines.join('\n\n');
+    }
+    return 'Eso no consta en lo publicado por L’Atelier. Puede consultar los artículos de la revista en nuestro buscador: ' + SITE_URL + '/search';
+  }
+  return null;
+}
+
 function replyFor(rawText) {
   const text = normalize(rawText);
   if (!text) return MENU;
@@ -198,6 +218,7 @@ const SYSTEM_PROMPT =
   'de entender: máximo 70 palabras, una o dos frases por párrafo, un enlace por ' +
   'mensaje como máximo, en su propia línea. ' +
   'ÁMBITO ESTRICTO: solo responde sobre L’Atelier y su mundo: la revista, sus ' +
+  'Preguntar por artículos, ediciones o contenidos de la revista SIEMPRE es tema de L’Atelier, aunque el tema pedido sea tecnología u otro asunto: responda con los artículos que consten o diga que no consta, nunca [FUERA_DE_TEMA]. ' +
   'artículos y ediciones, moda de lujo, pasarela, belleza, cultura, celebridades, ' +
   'estilo de vida, compras de lujo, suscripción, modelos y publicidad en la revista. ' +
   'Si le preguntan otra cosa (tareas, código, matemáticas, otros negocios, temas ' +
@@ -965,6 +986,7 @@ async function handler(req, res) {
     }
     const knownEmail = link && link.email ? link.email : null;
     let reply =
+      (imageDataUrl ? null : quickReply(text)) ||
       (imageDataUrl ? null : await accountFlow(message.from, text)) ||
       (imageDataUrl ? null : await savedFlow(message.from, text)) ||
       (imageDataUrl ? null : await subscriptionFlow(message.from, text)) ||
