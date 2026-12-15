@@ -3693,13 +3693,20 @@ var LATELIER_ADS=[
   href:"https://www.chanel.com/mx/joyeria-fina/coco-crush/c/3x2x5/?utm_source=latelier&utm_medium=display-static&utm_campaign=wfj_fj_cococrush_2026__conv_lead&utm_term=billboard_static&utm_content=worn_mt-hand-multi_direct-2h&adfcd=1799545151.dvms-ARkWEWLHixAdFZ1Nw.MzM1NzMzMCwyMTE4NDA5"}
 ];
 var LATELIER_AD=LATELIER_ADS[Math.floor(Math.random()*LATELIER_ADS.length)];
+var LATELIER_VERTICAL_AD=LATELIER_AD.brand==="Chanel"?{
+  brand:"Chanel",sub:"Coco Crush · Fine Jewelry",
+  img:"assets/chanel-coco-crush-collar.webp",
+  alt:"Publicidad de Chanel: collar Coco Crush. Comprar ahora",
+  href:"https://www.chanel.com/mx/joyeria/coco-crush/c/3x2x5/f/3x1x1/collares/?utm_source=latelierwork&utm_medium=display-static&utm_campaign=wfj_fj_cococrush_2026__conv_lead&utm_term=halfpage_static&utm_content=stilllife-cc_front--choker_direct-2h&adfcd=1799707611.k5Qiono-ZES7KXCfiAJ_uQ.MzM1NzMzMCwyMTE4NDA5"
+}:LATELIER_AD;
 (function applyAd(){
   document.querySelectorAll(".ad-link,.search-ad-top,.article-ad-link").forEach(function(link){
-    link.href=safeHttpsUrl(LATELIER_AD.href);
+    var creative=link.classList.contains("article-ad-link")?LATELIER_VERTICAL_AD:LATELIER_AD;
+    link.href=safeHttpsUrl(creative.href);
     link.target="_blank"; link.rel="noopener sponsored";
-    link.setAttribute("aria-label","Publicidad: "+LATELIER_AD.brand+" — "+LATELIER_AD.sub+" (se abre en una pestaña nueva)");
+    link.setAttribute("aria-label","Publicidad: "+creative.brand+" — "+creative.sub+" (se abre en una pestaña nueva)");
     var img=link.querySelector("img");
-    if(img){ img.src=safeAssetUrl(LATELIER_AD.img); img.alt=LATELIER_AD.alt; }
+    if(img){ img.src=safeAssetUrl(creative.img); img.alt=creative.alt; }
   });
 })();
 
@@ -3764,11 +3771,11 @@ function updateSearchUrl(push){
 function searchAdCard(){
   var ad=document.createElement("a");
   ad.className="search-ad-card";
-  ad.href=safeHttpsUrl(LATELIER_AD.href);
+  ad.href=safeHttpsUrl(LATELIER_VERTICAL_AD.href);
   ad.target="_blank"; ad.rel="noopener sponsored";
-  ad.setAttribute("aria-label","Publicidad: "+LATELIER_AD.brand+" — "+LATELIER_AD.sub+" (se abre en una pestaña nueva)");
-  ad.innerHTML='<img src="'+escHTML(safeAssetUrl(LATELIER_AD.img))+'" alt="'+escHTML(LATELIER_AD.alt)+'" loading="lazy">'+
-    '<p class="ad-label">Publicidad</p><h3>'+escHTML(LATELIER_AD.brand)+'</h3><p>'+escHTML(LATELIER_AD.sub)+'</p>';
+  ad.setAttribute("aria-label","Publicidad: "+LATELIER_VERTICAL_AD.brand+" — "+LATELIER_VERTICAL_AD.sub+" (se abre en una pestaña nueva)");
+  ad.innerHTML='<img src="'+escHTML(safeAssetUrl(LATELIER_VERTICAL_AD.img))+'" alt="'+escHTML(LATELIER_VERTICAL_AD.alt)+'" loading="lazy">'+
+    '<p class="ad-label">Publicidad</p><h3>'+escHTML(LATELIER_VERTICAL_AD.brand)+'</h3><p>'+escHTML(LATELIER_VERTICAL_AD.sub)+'</p>';
   return ad;
 }
 function renderSearchResults(){
